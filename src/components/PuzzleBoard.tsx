@@ -47,6 +47,10 @@ export function PuzzleBoard({
   const [hoverPosition, setHoverPosition] = useState<{ x: number; y: number } | null>(null);
   const [hoveredPieceId, setHoveredPieceId] = useState<number | null>(null);
 
+  const gap = 2; // Gap between cells
+  const innerCellSize = cellSize - gap; // Actual cell size after gap
+  const boardSize = gridSize * cellSize;
+
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
@@ -67,8 +71,6 @@ export function PuzzleBoard({
     setHoverPosition(null);
     onDrop(x, y);
   };
-
-  const boardSize = gridSize * cellSize;
 
   // Build a grid showing placed pieces with piece reference
   const grid: ({ color: number; pieceId: number } | null)[][] = Array(gridSize)
@@ -152,10 +154,10 @@ export function PuzzleBoard({
     cells.forEach(cell => {
       const cellDiv = document.createElement('div');
       cellDiv.style.position = 'absolute';
-      cellDiv.style.left = `${(cell.x - minX) * cellSize}px`;
-      cellDiv.style.top = `${(cell.y - minY) * cellSize}px`;
-      cellDiv.style.width = `${cellSize - 4}px`;
-      cellDiv.style.height = `${cellSize - 4}px`;
+      cellDiv.style.left = `${(cell.x - minX) * cellSize + gap / 2}px`;
+      cellDiv.style.top = `${(cell.y - minY) * cellSize + gap / 2}px`;
+      cellDiv.style.width = `${innerCellSize}px`;
+      cellDiv.style.height = `${innerCellSize}px`;
       cellDiv.style.borderRadius = '4px';
       // Get computed color from CSS variable
       const colorMap: Record<number, string> = {
@@ -192,7 +194,7 @@ export function PuzzleBoard({
   return (
     <div
       className={`
-        relative rounded-xl
+        relative rounded-xl overflow-hidden
         bg-board border-4 border-border
         transition-all duration-500
         ${isComplete ? 'animate-celebrate animate-pulse-success' : ''}
@@ -202,32 +204,32 @@ export function PuzzleBoard({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Grid lines - inset to stay within border */}
-      <div className="absolute pointer-events-none" style={{ inset: 0 }}>
-        {Array.from({ length: gridSize - 1 }).map((_, i) => (
-          <div key={`lines-${i}`}>
-            {/* Vertical lines */}
+      {/* CSS Grid for uniform cells */}
+      <div 
+        className="absolute inset-0 grid"
+        style={{
+          gridTemplateColumns: `repeat(${gridSize}, ${cellSize}px)`,
+          gridTemplateRows: `repeat(${gridSize}, ${cellSize}px)`,
+        }}
+      >
+        {/* Empty grid cells with borders */}
+        {Array.from({ length: gridSize * gridSize }).map((_, index) => {
+          const x = index % gridSize;
+          const y = Math.floor(index / gridSize);
+          const isRightEdge = x === gridSize - 1;
+          const isBottomEdge = y === gridSize - 1;
+          
+          return (
             <div
-              className="absolute bg-board-grid"
-              style={{
-                left: (i + 1) * cellSize - 1,
-                top: 0,
-                width: 2,
-                height: boardSize - 4,
-              }}
+              key={`cell-${x}-${y}`}
+              className={`
+                ${!isRightEdge ? 'border-r' : ''} 
+                ${!isBottomEdge ? 'border-b' : ''} 
+                border-board-grid
+              `}
             />
-            {/* Horizontal lines */}
-            <div
-              className="absolute bg-board-grid"
-              style={{
-                left: 0,
-                top: (i + 1) * cellSize - 1,
-                width: boardSize - 4,
-                height: 2,
-              }}
-            />
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Hover preview */}
@@ -242,10 +244,10 @@ export function PuzzleBoard({
                 : 'bg-destructive/30 border-2 border-destructive/50'
             }`}
             style={{
-              left: cell.x * cellSize + 2,
-              top: cell.y * cellSize + 2,
-              width: cellSize - 4,
-              height: cellSize - 4,
+              left: cell.x * cellSize + gap / 2,
+              top: cell.y * cellSize + gap / 2,
+              width: innerCellSize,
+              height: innerCellSize,
             }}
           />
         );
@@ -269,10 +271,10 @@ export function PuzzleBoard({
                 ${isHovered && !isDraggingThis ? 'ring-2 ring-white ring-offset-1 ring-offset-transparent brightness-110' : ''}
               `}
               style={{
-                left: x * cellSize + 2,
-                top: y * cellSize + 2,
-                width: cellSize - 4,
-                height: cellSize - 4,
+                left: x * cellSize + gap / 2,
+                top: y * cellSize + gap / 2,
+                width: innerCellSize,
+                height: innerCellSize,
               }}
               draggable={!isDraggingThis}
               onDragStart={(e) => {
