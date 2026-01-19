@@ -79,18 +79,19 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
           <p className="text-muted-foreground text-sm">All pieces placed!</p>
         ) : (
           unplacedPieces.map((piece) => (
-            <PuzzlePieceComponent
-              key={piece.id}
-              piece={piece}
-              cellSize={cellSize}
-              isPlaced={false}
-              isDragging={draggingPiece?.id === piece.id}
-              isReturning={returningPieceIds?.has(piece.id) ?? false}
-              onDragStart={onDragStart}
-              onDragEnd={onDragEnd}
-              onTouchMove={onTouchMove}
-              onReturnAnimationComplete={onReturnAnimationComplete}
-            />
+            <div key={piece.id} className="flex-shrink-0">
+              <PuzzlePieceComponent
+                piece={piece}
+                cellSize={cellSize}
+                isPlaced={false}
+                isDragging={draggingPiece?.id === piece.id}
+                isReturning={returningPieceIds?.has(piece.id) ?? false}
+                onDragStart={onDragStart}
+                onDragEnd={onDragEnd}
+                onTouchMove={onTouchMove}
+                onReturnAnimationComplete={onReturnAnimationComplete}
+              />
+            </div>
           ))
         )}
       </div>
