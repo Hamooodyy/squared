@@ -300,26 +300,23 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
         })}
       </div>
 
-      {/* Hover preview */}
-      {hoverCells.map((cell, index) => {
-        if (cell.x < 0 || cell.x >= gridSize || cell.y < 0 || cell.y >= gridSize) return null;
-        return (
-          <div
-            key={`hover-${index}`}
-            className={`absolute rounded-sm pointer-events-none transition-all duration-100 ${
-              allValid 
-                ? 'bg-success/30 border-2 border-success/50' 
-                : 'bg-destructive/30 border-2 border-destructive/50'
-            }`}
-            style={{
-              left: cell.x * cellSize + gap / 2,
-              top: cell.y * cellSize + gap / 2,
-              width: innerCellSize,
-              height: innerCellSize,
-            }}
-          />
-        );
-      })}
+      {/* Hover preview - render all cells including out-of-bounds; parent's overflow-hidden clips them */}
+      {hoverCells.map((cell, index) => (
+        <div
+          key={`hover-${index}`}
+          className={`absolute rounded-sm pointer-events-none transition-all duration-100 ${
+            allValid 
+              ? 'bg-success/30 border-2 border-success/50' 
+              : 'bg-destructive/30 border-2 border-destructive/50'
+          }`}
+          style={{
+            left: cell.x * cellSize + gap / 2,
+            top: cell.y * cellSize + gap / 2,
+            width: innerCellSize,
+            height: innerCellSize,
+          }}
+        />
+      ))}
 
       {/* Placed pieces */}
       {grid.map((row, y) =>
