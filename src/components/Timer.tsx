@@ -6,9 +6,10 @@ interface TimerProps {
   isRunning: boolean;
   onTimeUpdate: (time: number) => void;
   finalTime?: number;
+  savedTime?: number | null;
 }
 
-export function Timer({ isRunning, onTimeUpdate, finalTime }: TimerProps) {
+export function Timer({ isRunning, onTimeUpdate, finalTime, savedTime }: TimerProps) {
   const [time, setTime] = useState(0);
 
   useEffect(() => {
@@ -25,7 +26,8 @@ export function Timer({ isRunning, onTimeUpdate, finalTime }: TimerProps) {
     return () => clearInterval(interval);
   }, [isRunning, onTimeUpdate]);
 
-  const displayTime = finalTime !== undefined ? finalTime : time;
+  // Priority: savedTime (already completed) > finalTime (just completed) > time (in progress)
+  const displayTime = savedTime ?? finalTime ?? time;
 
   return (
     <div className="flex items-center gap-2 text-lg font-semibold text-foreground">
