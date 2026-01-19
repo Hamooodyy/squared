@@ -50,6 +50,25 @@ const pieceTemplates: { x: number; y: number }[][] = [
   [{ x: 0, y: 0 }, { x: 0, y: 1 }], // Vertical 2
 ];
 
+// Get a normalized shape signature for a template (rotation-invariant)
+function getShapeSignature(cells: { x: number; y: number }[]): string {
+  // Normalize the cells to start from 0,0
+  const minX = Math.min(...cells.map(c => c.x));
+  const minY = Math.min(...cells.map(c => c.y));
+  const normalized = cells.map(c => ({ x: c.x - minX, y: c.y - minY }));
+  // Sort cells for consistent ordering
+  normalized.sort((a, b) => a.y - b.y || a.x - b.x);
+  return normalized.map(c => `${c.x},${c.y}`).join('|');
+}
+
+// Get the canonical signature for a template (smallest signature across all rotations)
+function getCanonicalShapeSignature(cells: { x: number; y: number }[]): string {
+  const rotations = getRotations(cells);
+  const signatures = rotations.map(r => getShapeSignature(r));
+  signatures.sort();
+  return signatures[0];
+}
+
 // Assign unique colors to each piece - every piece gets a different color (1-10)
 function assignColors(pieces: PuzzlePiece[]): void {
   // Assign each piece a unique color (1 through 10)
@@ -63,10 +82,11 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
   const gridSize = 6;
   const totalCells = gridSize * gridSize; // 36 cells
   const targetPieces = 10;
-  const targetAvgSize = totalCells / targetPieces; // ~3.6 cells per piece
+  const maxShapeUsage = 2; // Maximum times a shape can be used
   
   const grid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
   const pieces: PuzzlePiece[] = [];
+  const shapeUsageCount = new Map<string, number>(); // Track shape usage
   
   let pieceId = 0;
   let rng = seed;
@@ -91,6 +111,20 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
     });
     
     return result;
+  };
+  
+  // Check if a shape can still be used (hasn't exceeded max usage)
+  const canUseShape = (template: { x: number; y: number }[]): boolean => {
+    const signature = getCanonicalShapeSignature(template);
+    const currentUsage = shapeUsageCount.get(signature) || 0;
+    return currentUsage < maxShapeUsage;
+  };
+  
+  // Record usage of a shape
+  const recordShapeUsage = (template: { x: number; y: number }[]): void => {
+    const signature = getCanonicalShapeSignature(template);
+    const currentUsage = shapeUsageCount.get(signature) || 0;
+    shapeUsageCount.set(signature, currentUsage + 1);
   };
   
   // Fill the grid with pieces
@@ -119,6 +153,9 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
           // Skip templates too large or too small given remaining space
           if (template.length > remainingCells) continue;
           
+          // Skip shapes that have already been used max times
+          if (!canUseShape(template)) continue;
+          
           const rotations = getRotations(template);
           const shuffledRotations = rotations.sort(() => seededRandom(rng++) - 0.5);
           
@@ -134,6 +171,9 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
                 grid[cell.y][cell.x] = pieceId;
               });
               
+              // Record shape usage
+              recordShapeUsage(template);
+              
               pieces.push({
                 id: pieceId,
                 cells: placedCells,
@@ -148,9 +188,35 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
         }
         
         // If still empty, place remaining cells as 2-cell pieces if possible
+        // (Fallback pieces bypass shape limits since they're needed to fill the grid)
         if (!placed && grid[y][x] === -1) {
+          const horizontal2Template = [{ x: 0, y: 0 }, { x: 1, y: 0 }];
+          const vertical2Template = [{ x: 0, y: 0 }, { x: 0, y: 1 }];
+          
           // Try horizontal 2
-          if (x + 1 < gridSize && grid[y][x + 1] === -1) {
+          if (x + 1 < gridSize && grid[y][x + 1] === -1 && canUseShape(horizontal2Template)) {
+            grid[y][x] = pieceId;
+            grid[y][x + 1] = pieceId;
+            recordShapeUsage(horizontal2Template);
+            pieces.push({
+              id: pieceId,
+              cells: [{ x, y }, { x: x + 1, y }],
+              color: 1
+            });
+            pieceId++;
+          } else if (y + 1 < gridSize && grid[y + 1][x] === -1 && canUseShape(vertical2Template)) {
+            // Try vertical 2
+            grid[y][x] = pieceId;
+            grid[y + 1][x] = pieceId;
+            recordShapeUsage(vertical2Template);
+            pieces.push({
+              id: pieceId,
+              cells: [{ x, y }, { x, y: y + 1 }],
+              color: 1
+            });
+            pieceId++;
+          } else if (x + 1 < gridSize && grid[y][x + 1] === -1) {
+            // Fallback: use horizontal 2 even if at limit
             grid[y][x] = pieceId;
             grid[y][x + 1] = pieceId;
             pieces.push({
@@ -160,7 +226,7 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
             });
             pieceId++;
           } else if (y + 1 < gridSize && grid[y + 1][x] === -1) {
-            // Try vertical 2
+            // Fallback: use vertical 2 even if at limit
             grid[y][x] = pieceId;
             grid[y + 1][x] = pieceId;
             pieces.push({
