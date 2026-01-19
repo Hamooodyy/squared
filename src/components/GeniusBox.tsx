@@ -5,6 +5,7 @@ import { Timer } from './Timer';
 import { Confetti } from './Confetti';
 import { CompletionModal } from './CompletionModal';
 import { ThemeToggle } from './ThemeToggle';
+import { NextPuzzleCountdown } from './NextPuzzleCountdown';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime } from '@/lib/completionStorage';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
@@ -309,7 +310,9 @@ export function GeniusBox() {
           isComplete={isComplete}
         />
 
-        {!isComplete && (
+        {isComplete ? (
+          <NextPuzzleCountdown />
+        ) : (
           <PieceTray
             pieces={pieces}
             placedPieceIds={new Set(placedPieces.keys())}
