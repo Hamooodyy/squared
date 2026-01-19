@@ -14,7 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      puzzle_completions: {
+        Row: {
+          completion_time: number
+          created_at: string
+          id: string
+          puzzle_seed: string
+        }
+        Insert: {
+          completion_time: number
+          created_at?: string
+          id?: string
+          puzzle_seed: string
+        }
+        Update: {
+          completion_time?: number
+          created_at?: string
+          id?: string
+          puzzle_seed?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
