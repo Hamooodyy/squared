@@ -59,7 +59,7 @@ export function CompletionModal({
             🎉 Puzzle Complete!
           </DialogTitle>
           <DialogDescription className="text-center text-base pt-2">
-            Congratulations! You solved today's puzzle.
+            Congratulations, you completed today's Square!
           </DialogDescription>
         </DialogHeader>
 
