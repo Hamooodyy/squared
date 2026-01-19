@@ -7,6 +7,7 @@ interface PuzzleBoardProps {
   placedPieces: Map<number, { x: number; y: number }>;
   pieces: PuzzlePiece[];
   draggingPiece: PuzzlePiece | null;
+  draggingFromBoardId: number | null;
   onDrop: (x: number, y: number) => void;
   onDragStart: (e: React.DragEvent, piece: PuzzlePiece) => void;
   onDragEnd: () => void;
@@ -32,12 +33,14 @@ export function PuzzleBoard({
   placedPieces,
   pieces,
   draggingPiece,
+  draggingFromBoardId,
   onDrop,
   onDragStart,
   onDragEnd,
   isComplete,
 }: PuzzleBoardProps) {
   const [hoverPosition, setHoverPosition] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredPieceId, setHoveredPieceId] = useState<number | null>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -61,6 +64,7 @@ export function PuzzleBoard({
   };
 
   const boardSize = gridSize * cellSize;
+  const borderWidth = 4;
 
   // Build a grid showing placed pieces with piece reference
   const grid: ({ color: number; pieceId: number } | null)[][] = Array(gridSize)
@@ -180,7 +184,7 @@ export function PuzzleBoard({
   return (
     <div
       className={`
-        relative rounded-xl
+        relative rounded-xl overflow-hidden
         bg-board border-4 border-border
         transition-all duration-500
         ${isComplete ? 'animate-celebrate animate-pulse-success' : ''}
@@ -190,25 +194,27 @@ export function PuzzleBoard({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Grid lines */}
+      {/* Grid lines - adjusted to not extend past edges */}
       <div className="absolute inset-0 pointer-events-none">
         {Array.from({ length: gridSize - 1 }).map((_, i) => (
           <div key={`v-${i}`}>
+            {/* Vertical lines */}
             <div
               className="absolute bg-board-grid"
               style={{
                 left: (i + 1) * cellSize - 1,
-                top: 0,
+                top: borderWidth,
                 width: 2,
-                height: boardSize,
+                height: boardSize - borderWidth * 2,
               }}
             />
+            {/* Horizontal lines */}
             <div
               className="absolute bg-board-grid"
               style={{
-                left: 0,
+                left: borderWidth,
                 top: (i + 1) * cellSize - 1,
-                width: boardSize,
+                width: boardSize - borderWidth * 2,
                 height: 2,
               }}
             />
@@ -243,24 +249,32 @@ export function PuzzleBoard({
           if (cell === null) return null;
           const colorClass = pieceColors[cell.color] || 'bg-piece-1';
           const piece = pieces.find(p => p.id === cell.pieceId);
+          const isDraggingThis = draggingFromBoardId === cell.pieceId;
+          const isHovered = hoveredPieceId === cell.pieceId;
           
           return (
             <div
               key={`${x}-${y}`}
-              className={`absolute ${colorClass} rounded-sm transition-all duration-300 cursor-grab hover:brightness-110 active:cursor-grabbing`}
+              className={`
+                absolute ${colorClass} rounded-sm transition-all duration-150 cursor-grab active:cursor-grabbing
+                ${isDraggingThis ? 'opacity-30' : 'hover:brightness-110'}
+                ${isHovered && !isDraggingThis ? 'ring-2 ring-white ring-offset-1 ring-offset-transparent brightness-110' : ''}
+              `}
               style={{
                 left: x * cellSize + 2,
                 top: y * cellSize + 2,
                 width: cellSize - 4,
                 height: cellSize - 4,
               }}
-              draggable
+              draggable={!isDraggingThis}
               onDragStart={(e) => {
-                if (piece) {
+                if (piece && !isDraggingThis) {
                   handlePieceDragStart(e, piece);
                 }
               }}
               onDragEnd={onDragEnd}
+              onMouseEnter={() => setHoveredPieceId(cell.pieceId)}
+              onMouseLeave={() => setHoveredPieceId(null)}
             />
           );
         })
