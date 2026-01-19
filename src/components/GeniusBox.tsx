@@ -410,7 +410,7 @@ export function GeniusBox() {
 
       {/* Header */}
       <header className="text-center mb-4 md:mb-6 animate-fade-in">
-        <h1 className="text-3xl md:text-5xl font-serif font-bold text-foreground mb-1">
+        <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground mb-1">
           s<sup>2</sup>
         </h1>
         <p className="text-muted-foreground text-xs md:text-base">
