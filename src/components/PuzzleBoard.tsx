@@ -88,7 +88,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
     const x = Math.floor(localX / cellSize);
     const y = Math.floor(localY / cellSize);
 
-    if (x < 0 || x >= gridSize || y < 0 || y >= gridSize) return null;
+    // Allow negative positions so hover preview shows on left/top edges
+    // The hover cell rendering will mark out-of-bounds cells as invalid
     return { x, y };
   }, [borderPx, cellSize, gridSize]);
 
