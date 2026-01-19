@@ -19,7 +19,7 @@ export function ShareButton({ time }: ShareButtonProps) {
     const shareText = `🧩 s² - ${today}
 ⏱️ ${formatTime(time)}
 
-Can you beat my time? Play at ${window.location.origin}`;
+Can you beat my time? Play at https://squared.lovable.app`;
 
     if (navigator.share) {
       try {
