@@ -111,12 +111,7 @@ export function CompletionModal({
           {/* Tomorrow Reminder */}
           <div className="flex items-center gap-3 p-4 rounded-lg border border-border bg-card">
             <Calendar className="w-6 h-6 text-primary" />
-            <div>
-              <p className="font-medium">Come back tomorrow!</p>
-              <p className="text-sm text-muted-foreground">
-                A new challenge awaits you every day!
-              </p>
-            </div>
+            <p className="font-medium">Come back tomorrow for a new challenge!</p>
           </div>
 
           {/* Share Button */}
