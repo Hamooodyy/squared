@@ -63,7 +63,7 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
   };
 
   return (
-    <div className="w-full" ref={trayRef}>
+    <div className="w-full max-w-[calc(100vw-24px)] md:max-w-none" ref={trayRef}>
       <div 
         className={cn(
           "flex items-center rounded-xl border border-border border-dashed transition-colors",
