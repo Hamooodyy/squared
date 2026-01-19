@@ -6,19 +6,31 @@ export interface PuzzleStats {
   totalCompletions: number;
 }
 
-export async function submitCompletion(puzzleSeed: number, completionTime: number): Promise<boolean> {
-  const { error } = await supabase
-    .from('puzzle_completions')
-    .insert({
-      puzzle_seed: String(puzzleSeed),
-      completion_time: completionTime,
+export async function submitCompletion(puzzleSeed: string, completionTime: number): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.functions.invoke('submit-completion', {
+      body: {
+        puzzle_seed: puzzleSeed,
+        completion_time: completionTime,
+      },
     });
 
-  if (error) {
-    console.error('Failed to submit completion:', error);
+    if (error) {
+      console.error('Failed to submit completion:', error);
+      return false;
+    }
+
+    // Check for application-level errors in the response
+    if (data?.error) {
+      console.error('Submission rejected:', data.error);
+      return false;
+    }
+
+    return true;
+  } catch (err) {
+    console.error('Failed to submit completion:', err);
     return false;
   }
-  return true;
 }
 
 export async function getPuzzleStats(puzzleSeed: number): Promise<PuzzleStats> {

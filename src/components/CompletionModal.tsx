@@ -9,6 +9,7 @@ import {
 import { ShareButton } from './ShareButton';
 import { Clock, Trophy, Users, Calendar } from 'lucide-react';
 import { getPuzzleStats, submitCompletion, PuzzleStats } from '@/lib/puzzleApi';
+import { getTodaySeedString } from '@/lib/puzzleGenerator';
 
 interface CompletionModalProps {
   isOpen: boolean;
@@ -35,19 +36,20 @@ export function CompletionModal({
 }: CompletionModalProps) {
   const [stats, setStats] = useState<PuzzleStats | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const puzzleSeedString = getTodaySeedString();
 
   useEffect(() => {
     if (isOpen && !hasSubmitted) {
-      // Submit the completion time
-      submitCompletion(puzzleSeed, userTime).then((success) => {
+      // Submit the completion time (using string seed for API, milliseconds for time)
+      submitCompletion(puzzleSeedString, userTime * 1000).then((success) => {
         if (success) {
           setHasSubmitted(true);
-          // Fetch stats after submitting
+          // Fetch stats after submitting (using numeric seed for DB query)
           getPuzzleStats(puzzleSeed).then(setStats);
         }
       });
     }
-  }, [isOpen, hasSubmitted, puzzleSeed, userTime]);
+  }, [isOpen, hasSubmitted, puzzleSeed, puzzleSeedString, userTime]);
 
   const isBestTime = stats?.fastestTime !== null && userTime <= stats?.fastestTime;
 
