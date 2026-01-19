@@ -1,0 +1,255 @@
+import { useState, useCallback, useEffect } from 'react';
+import { PuzzleBoard } from './PuzzleBoard';
+import { PieceTray } from './PieceTray';
+import { Timer } from './Timer';
+import { Confetti } from './Confetti';
+import { ShareButton } from './ShareButton';
+import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
+import { RotateCcw, HelpCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+
+const GRID_SIZE = 6;
+const CELL_SIZE = 48;
+
+export function GeniusBox() {
+  const [seed] = useState(getTodaySeed);
+  const [pieces, setPieces] = useState<PuzzlePiece[]>([]);
+  const [placedPieces, setPlacedPieces] = useState<Map<number, { x: number; y: number }>>(new Map());
+  const [draggingPiece, setDraggingPiece] = useState<PuzzlePiece | null>(null);
+  const [isComplete, setIsComplete] = useState(false);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [finalTime, setFinalTime] = useState<number | undefined>();
+  const [currentTime, setCurrentTime] = useState(0);
+  const [hasStarted, setHasStarted] = useState(false);
+
+  // Generate puzzle on mount
+  useEffect(() => {
+    const generatedPieces = generatePuzzle(seed);
+    setPieces(generatedPieces);
+  }, [seed]);
+
+  // Check for completion
+  useEffect(() => {
+    if (pieces.length > 0 && placedPieces.size === pieces.length) {
+      // Verify all cells are correctly filled
+      const grid: boolean[][] = Array(GRID_SIZE)
+        .fill(null)
+        .map(() => Array(GRID_SIZE).fill(false));
+
+      placedPieces.forEach((position, pieceId) => {
+        const piece = pieces.find(p => p.id === pieceId);
+        if (piece) {
+          const minX = Math.min(...piece.cells.map(c => c.x));
+          const minY = Math.min(...piece.cells.map(c => c.y));
+          piece.cells.forEach(cell => {
+            const gridX = position.x + cell.x - minX;
+            const gridY = position.y + cell.y - minY;
+            if (gridX >= 0 && gridX < GRID_SIZE && gridY >= 0 && gridY < GRID_SIZE) {
+              grid[gridY][gridX] = true;
+            }
+          });
+        }
+      });
+
+      const allFilled = grid.every(row => row.every(cell => cell));
+      if (allFilled) {
+        setIsComplete(true);
+        setTimerRunning(false);
+        setFinalTime(currentTime);
+      }
+    }
+  }, [placedPieces, pieces, currentTime]);
+
+  const handleDragStart = useCallback((e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => {
+    setDraggingPiece(piece);
+    if (!hasStarted) {
+      setHasStarted(true);
+      setTimerRunning(true);
+    }
+    
+    if ('dataTransfer' in e) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', piece.id.toString());
+    }
+  }, [hasStarted]);
+
+  const handleDragEnd = useCallback(() => {
+    setDraggingPiece(null);
+  }, []);
+
+  const handleDrop = useCallback((dropX: number, dropY: number) => {
+    if (!draggingPiece) return;
+
+    const piece = draggingPiece;
+    const minX = Math.min(...piece.cells.map(c => c.x));
+    const minY = Math.min(...piece.cells.map(c => c.y));
+    const maxX = Math.max(...piece.cells.map(c => c.x));
+    const maxY = Math.max(...piece.cells.map(c => c.y));
+
+    // Check if piece fits within bounds
+    const pieceWidth = maxX - minX + 1;
+    const pieceHeight = maxY - minY + 1;
+
+    if (dropX < 0 || dropX + pieceWidth > GRID_SIZE || dropY < 0 || dropY + pieceHeight > GRID_SIZE) {
+      setDraggingPiece(null);
+      return;
+    }
+
+    // Check for overlaps with other placed pieces
+    const newGrid: boolean[][] = Array(GRID_SIZE)
+      .fill(null)
+      .map(() => Array(GRID_SIZE).fill(false));
+
+    placedPieces.forEach((position, pieceId) => {
+      if (pieceId !== piece.id) {
+        const otherPiece = pieces.find(p => p.id === pieceId);
+        if (otherPiece) {
+          const otherMinX = Math.min(...otherPiece.cells.map(c => c.x));
+          const otherMinY = Math.min(...otherPiece.cells.map(c => c.y));
+          otherPiece.cells.forEach(cell => {
+            const gridX = position.x + cell.x - otherMinX;
+            const gridY = position.y + cell.y - otherMinY;
+            if (gridX >= 0 && gridX < GRID_SIZE && gridY >= 0 && gridY < GRID_SIZE) {
+              newGrid[gridY][gridX] = true;
+            }
+          });
+        }
+      }
+    });
+
+    // Check if new piece overlaps
+    for (const cell of piece.cells) {
+      const gridX = dropX + cell.x - minX;
+      const gridY = dropY + cell.y - minY;
+      if (newGrid[gridY][gridX]) {
+        setDraggingPiece(null);
+        return;
+      }
+    }
+
+    // Place the piece
+    setPlacedPieces(prev => {
+      const newMap = new Map(prev);
+      newMap.set(piece.id, { x: dropX, y: dropY });
+      return newMap;
+    });
+    setDraggingPiece(null);
+  }, [draggingPiece, pieces, placedPieces]);
+
+  const handleReset = () => {
+    setPlacedPieces(new Map());
+    setIsComplete(false);
+    setTimerRunning(false);
+    setFinalTime(undefined);
+    setCurrentTime(0);
+    setHasStarted(false);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
+      <Confetti trigger={isComplete} />
+
+      {/* Header */}
+      <header className="text-center mb-6 animate-fade-in">
+        <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground mb-2">
+          Genius Box
+        </h1>
+        <p className="text-muted-foreground text-sm md:text-base">
+          {getTodayDateString()}
+        </p>
+      </header>
+
+      {/* Controls */}
+      <div className="flex items-center gap-4 mb-6 animate-fade-in">
+        <Timer 
+          isRunning={timerRunning} 
+          onTimeUpdate={setCurrentTime}
+          finalTime={finalTime}
+        />
+        
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={handleReset}
+          title="Reset puzzle"
+        >
+          <RotateCcw className="w-4 h-4" />
+        </Button>
+
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="icon" title="How to play">
+              <HelpCircle className="w-4 h-4" />
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="font-serif text-2xl">How to Play</DialogTitle>
+              <DialogDescription className="space-y-3 pt-4 text-base">
+                <p>
+                  <strong>Goal:</strong> Reassemble the square by placing all pieces back on the board.
+                </p>
+                <p>
+                  <strong>Drag & Drop:</strong> Drag pieces from the tray onto the board. They'll snap into place.
+                </p>
+                <p>
+                  <strong>Timer:</strong> The clock starts when you pick up your first piece. Try to complete the puzzle as fast as possible!
+                </p>
+                <p>
+                  <strong>Daily Challenge:</strong> Everyone gets the same puzzle each day. Come back tomorrow for a new one!
+                </p>
+              </DialogDescription>
+            </DialogHeader>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Game Area */}
+      <div className="flex flex-col items-center gap-6 animate-scale-in">
+        <PuzzleBoard
+          gridSize={GRID_SIZE}
+          cellSize={CELL_SIZE}
+          placedPieces={placedPieces}
+          pieces={pieces}
+          onDrop={handleDrop}
+          isComplete={isComplete}
+        />
+
+        <PieceTray
+          pieces={pieces}
+          placedPieceIds={new Set(placedPieces.keys())}
+          cellSize={CELL_SIZE * 0.7}
+          draggingPiece={draggingPiece}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        />
+      </div>
+
+      {/* Completion State */}
+      {isComplete && (
+        <div className="mt-8 text-center animate-fade-in">
+          <h2 className="text-2xl md:text-3xl font-serif font-bold text-success mb-2">
+            🎉 Puzzle Complete!
+          </h2>
+          <p className="text-muted-foreground mb-4">
+            You finished in {finalTime !== undefined ? `${Math.floor(finalTime / 60)}m ${finalTime % 60}s` : '0s'}
+          </p>
+          <ShareButton time={finalTime || 0} piecesCount={pieces.length} />
+        </div>
+      )}
+
+      {/* Footer */}
+      <footer className="mt-auto pt-8 text-center text-sm text-muted-foreground">
+        <p>A new puzzle every day • Same puzzle for everyone</p>
+      </footer>
+    </div>
+  );
+}
