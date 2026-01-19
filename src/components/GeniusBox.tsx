@@ -372,10 +372,7 @@ export function GeniusBox() {
                   <strong>Drag & Drop:</strong> Drag pieces from the tray onto the board. They'll snap into place.
                 </p>
                 <p>
-                  <strong>Timer:</strong> The clock starts when you pick up your first piece. Try to complete the puzzle as fast as possible!
-                </p>
-                <p>
-                  <strong>Daily Challenge:</strong> Everyone gets the same puzzle each day. Come back tomorrow for a new one!
+                  <strong>Timer:</strong> The clock starts when you pick up your first piece. Complete the puzzle as fast as possible!
                 </p>
               </DialogDescription>
             </DialogHeader>
