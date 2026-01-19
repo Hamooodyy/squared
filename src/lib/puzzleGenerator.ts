@@ -77,12 +77,23 @@ function assignColors(pieces: PuzzlePiece[]): void {
   });
 }
 
+// Date when unique shape constraint was introduced (2026-01-20)
+// Puzzles before this date use maxShapeUsage = 2, after use maxShapeUsage = 1
+const UNIQUE_SHAPE_CONSTRAINT_DATE = new Date(2026, 0, 20); // January 20, 2026
+
+function shouldEnforceUniqueShapes(): boolean {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today >= UNIQUE_SHAPE_CONSTRAINT_DATE;
+}
+
 // Generate a solvable puzzle targeting ~10 pieces
 export function generatePuzzle(seed: number): PuzzlePiece[] {
   const gridSize = 6;
   const totalCells = gridSize * gridSize; // 36 cells
   const targetPieces = 10;
-  const maxShapeUsage = 1; // Each shape must be unique
+  // Before constraint date: allow 2 of same shape; after: each shape must be unique
+  const maxShapeUsage = shouldEnforceUniqueShapes() ? 1 : 2;
   
   const grid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
   const pieces: PuzzlePiece[] = [];
