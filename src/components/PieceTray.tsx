@@ -1,3 +1,4 @@
+import { forwardRef, useRef, useImperativeHandle } from 'react';
 import { PuzzlePiece } from '@/lib/puzzleGenerator';
 import { PuzzlePieceComponent } from './PuzzlePiece';
 
@@ -9,9 +10,15 @@ interface PieceTrayProps {
   onDragStart: (e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => void;
   onDragEnd: () => void;
   onDropToTray?: () => void;
+  onTouchMove?: (e: React.TouchEvent, piece: PuzzlePiece) => void;
 }
 
-export function PieceTray({
+export interface PieceTrayRef {
+  getTrayRect: () => DOMRect | null;
+  isPointInTray: (clientX: number, clientY: number) => boolean;
+}
+
+export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
   pieces,
   placedPieceIds,
   cellSize,
@@ -19,8 +26,24 @@ export function PieceTray({
   onDragStart,
   onDragEnd,
   onDropToTray,
-}: PieceTrayProps) {
+  onTouchMove,
+}, ref) => {
+  const trayRef = useRef<HTMLDivElement>(null);
   const unplacedPieces = pieces.filter(p => !placedPieceIds.has(p.id));
+
+  useImperativeHandle(ref, () => ({
+    getTrayRect: () => trayRef.current?.getBoundingClientRect() ?? null,
+    isPointInTray: (clientX: number, clientY: number) => {
+      if (!trayRef.current) return false;
+      const rect = trayRef.current.getBoundingClientRect();
+      return (
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      );
+    },
+  }));
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -35,7 +58,7 @@ export function PieceTray({
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full" ref={trayRef}>
       <div 
         className="flex flex-wrap gap-4 justify-center items-center p-4 min-h-[120px] rounded-xl border border-border border-dashed transition-colors"
         onDragOver={handleDragOver}
@@ -53,10 +76,13 @@ export function PieceTray({
               isDragging={draggingPiece?.id === piece.id}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
+              onTouchMove={onTouchMove}
             />
           ))
         )}
       </div>
     </div>
   );
-}
+});
+
+PieceTray.displayName = 'PieceTray';
