@@ -1,3 +1,4 @@
+import { useState, useCallback } from 'react';
 import { PuzzlePiece } from '@/lib/puzzleGenerator';
 
 interface PuzzleBoardProps {
@@ -5,8 +6,10 @@ interface PuzzleBoardProps {
   cellSize: number;
   placedPieces: Map<number, { x: number; y: number }>;
   pieces: PuzzlePiece[];
+  draggingPiece: PuzzlePiece | null;
   onDrop: (x: number, y: number) => void;
-  onPiecePickup: (piece: PuzzlePiece) => void;
+  onDragStart: (e: React.DragEvent, piece: PuzzlePiece) => void;
+  onDragEnd: () => void;
   isComplete: boolean;
 }
 
@@ -28,19 +31,32 @@ export function PuzzleBoard({
   cellSize,
   placedPieces,
   pieces,
+  draggingPiece,
   onDrop,
-  onPiecePickup,
+  onDragStart,
+  onDragEnd,
   isComplete,
 }: PuzzleBoardProps) {
-  const handleDragOver = (e: React.DragEvent) => {
+  const [hoverPosition, setHoverPosition] = useState<{ x: number; y: number } | null>(null);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
-  };
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / cellSize);
+    const y = Math.floor((e.clientY - rect.top) / cellSize);
+    setHoverPosition({ x, y });
+  }, [cellSize]);
+
+  const handleDragLeave = useCallback(() => {
+    setHoverPosition(null);
+  }, []);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.floor((e.clientX - rect.left) / cellSize);
     const y = Math.floor((e.clientY - rect.top) / cellSize);
+    setHoverPosition(null);
     onDrop(x, y);
   };
 
@@ -54,9 +70,11 @@ export function PuzzleBoard({
   placedPieces.forEach((position, pieceId) => {
     const piece = pieces.find(p => p.id === pieceId);
     if (piece) {
+      const minX = Math.min(...piece.cells.map(c => c.x));
+      const minY = Math.min(...piece.cells.map(c => c.y));
       piece.cells.forEach(cell => {
-        const gridX = position.x + cell.x - Math.min(...piece.cells.map(c => c.x));
-        const gridY = position.y + cell.y - Math.min(...piece.cells.map(c => c.y));
+        const gridX = position.x + cell.x - minX;
+        const gridY = position.y + cell.y - minY;
         if (gridX >= 0 && gridX < gridSize && gridY >= 0 && gridY < gridSize) {
           grid[gridY][gridX] = { color: piece.color, pieceId: piece.id };
         }
@@ -64,26 +82,112 @@ export function PuzzleBoard({
     }
   });
 
-  const handleCellClick = (x: number, y: number) => {
-    const cell = grid[y]?.[x];
-    if (cell) {
-      const piece = pieces.find(p => p.id === cell.pieceId);
-      if (piece) {
-        onPiecePickup(piece);
+  // Calculate hover preview cells
+  const getHoverCells = (): { x: number; y: number; valid: boolean }[] => {
+    if (!hoverPosition || !draggingPiece) return [];
+    
+    const piece = draggingPiece;
+    const minX = Math.min(...piece.cells.map(c => c.x));
+    const minY = Math.min(...piece.cells.map(c => c.y));
+    
+    // Build occupied grid (excluding the dragging piece)
+    const occupiedGrid: boolean[][] = Array(gridSize)
+      .fill(null)
+      .map(() => Array(gridSize).fill(false));
+    
+    placedPieces.forEach((position, pieceId) => {
+      if (pieceId !== piece.id) {
+        const otherPiece = pieces.find(p => p.id === pieceId);
+        if (otherPiece) {
+          const otherMinX = Math.min(...otherPiece.cells.map(c => c.x));
+          const otherMinY = Math.min(...otherPiece.cells.map(c => c.y));
+          otherPiece.cells.forEach(cell => {
+            const gx = position.x + cell.x - otherMinX;
+            const gy = position.y + cell.y - otherMinY;
+            if (gx >= 0 && gx < gridSize && gy >= 0 && gy < gridSize) {
+              occupiedGrid[gy][gx] = true;
+            }
+          });
+        }
       }
-    }
+    });
+    
+    return piece.cells.map(cell => {
+      const gridX = hoverPosition.x + cell.x - minX;
+      const gridY = hoverPosition.y + cell.y - minY;
+      const inBounds = gridX >= 0 && gridX < gridSize && gridY >= 0 && gridY < gridSize;
+      const overlapping = inBounds && occupiedGrid[gridY]?.[gridX];
+      return { x: gridX, y: gridY, valid: inBounds && !overlapping };
+    });
+  };
+
+  const hoverCells = getHoverCells();
+  const allValid = hoverCells.length > 0 && hoverCells.every(c => c.valid);
+
+  const handlePieceDragStart = (e: React.DragEvent, piece: PuzzlePiece) => {
+    // Create a custom drag image
+    const cells = piece.cells;
+    const minX = Math.min(...cells.map(c => c.x));
+    const minY = Math.min(...cells.map(c => c.y));
+    const maxX = Math.max(...cells.map(c => c.x));
+    const maxY = Math.max(...cells.map(c => c.y));
+    const width = (maxX - minX + 1) * cellSize;
+    const height = (maxY - minY + 1) * cellSize;
+    
+    const dragImage = document.createElement('div');
+    dragImage.style.position = 'absolute';
+    dragImage.style.top = '-9999px';
+    dragImage.style.left = '-9999px';
+    dragImage.style.width = `${width}px`;
+    dragImage.style.height = `${height}px`;
+    
+    cells.forEach(cell => {
+      const cellDiv = document.createElement('div');
+      cellDiv.style.position = 'absolute';
+      cellDiv.style.left = `${(cell.x - minX) * cellSize}px`;
+      cellDiv.style.top = `${(cell.y - minY) * cellSize}px`;
+      cellDiv.style.width = `${cellSize - 4}px`;
+      cellDiv.style.height = `${cellSize - 4}px`;
+      cellDiv.style.borderRadius = '4px';
+      const colorClass = pieceColors[piece.color] || 'bg-piece-1';
+      // Get computed color from CSS variable
+      const colorMap: Record<string, string> = {
+        'bg-piece-1': 'hsl(0, 80%, 60%)',
+        'bg-piece-2': 'hsl(30, 80%, 55%)',
+        'bg-piece-3': 'hsl(50, 80%, 50%)',
+        'bg-piece-4': 'hsl(120, 60%, 45%)',
+        'bg-piece-5': 'hsl(180, 60%, 45%)',
+        'bg-piece-6': 'hsl(200, 70%, 50%)',
+        'bg-piece-7': 'hsl(260, 60%, 55%)',
+        'bg-piece-8': 'hsl(300, 50%, 55%)',
+        'bg-piece-9': 'hsl(340, 70%, 55%)',
+        'bg-piece-10': 'hsl(15, 70%, 50%)',
+      };
+      cellDiv.style.backgroundColor = colorMap[colorClass] || 'hsl(0, 80%, 60%)';
+      dragImage.appendChild(cellDiv);
+    });
+    
+    document.body.appendChild(dragImage);
+    e.dataTransfer.setDragImage(dragImage, width / 2, height / 2);
+    
+    setTimeout(() => {
+      document.body.removeChild(dragImage);
+    }, 0);
+    
+    onDragStart(e, piece);
   };
 
   return (
     <div
       className={`
-        relative rounded-xl overflow-hidden
+        relative rounded-xl
         bg-board border-4 border-border
         transition-all duration-500
         ${isComplete ? 'animate-celebrate animate-pulse-success' : ''}
       `}
       style={{ width: boardSize, height: boardSize }}
       onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {/* Grid lines */}
@@ -112,32 +216,55 @@ export function PuzzleBoard({
         ))}
       </div>
 
+      {/* Hover preview */}
+      {hoverCells.map((cell, index) => {
+        if (cell.x < 0 || cell.x >= gridSize || cell.y < 0 || cell.y >= gridSize) return null;
+        return (
+          <div
+            key={`hover-${index}`}
+            className={`absolute rounded-sm pointer-events-none transition-all duration-100 ${
+              allValid 
+                ? 'bg-success/30 border-2 border-success/50' 
+                : 'bg-destructive/30 border-2 border-destructive/50'
+            }`}
+            style={{
+              left: cell.x * cellSize + 2,
+              top: cell.y * cellSize + 2,
+              width: cellSize - 4,
+              height: cellSize - 4,
+            }}
+          />
+        );
+      })}
+
       {/* Placed pieces */}
       {grid.map((row, y) =>
         row.map((cell, x) => {
           if (cell === null) return null;
           const colorClass = pieceColors[cell.color] || 'bg-piece-1';
+          const piece = pieces.find(p => p.id === cell.pieceId);
+          
           return (
             <div
               key={`${x}-${y}`}
-              className={`absolute ${colorClass} rounded-sm transition-all duration-300 cursor-grab hover:brightness-110`}
+              className={`absolute ${colorClass} rounded-sm transition-all duration-300 cursor-grab hover:brightness-110 active:cursor-grabbing`}
               style={{
                 left: x * cellSize + 2,
                 top: y * cellSize + 2,
                 width: cellSize - 4,
                 height: cellSize - 4,
               }}
-              onClick={() => handleCellClick(x, y)}
               draggable
               onDragStart={(e) => {
-                e.preventDefault();
-                handleCellClick(x, y);
+                if (piece) {
+                  handlePieceDragStart(e, piece);
+                }
               }}
+              onDragEnd={onDragEnd}
             />
           );
         })
       )}
-
     </div>
   );
 }

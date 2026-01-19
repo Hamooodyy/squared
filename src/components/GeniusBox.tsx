@@ -240,8 +240,10 @@ export function GeniusBox() {
           cellSize={CELL_SIZE}
           placedPieces={placedPieces}
           pieces={pieces}
+          draggingPiece={draggingPiece}
           onDrop={handleDrop}
-          onPiecePickup={handlePiecePickup}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
           isComplete={isComplete}
         />
 
