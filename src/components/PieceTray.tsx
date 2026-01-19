@@ -63,14 +63,18 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
   };
 
   return (
-    <div className="w-full max-w-[calc(100vw-24px)] md:max-w-none" ref={trayRef}>
+    <div className="w-full max-w-[calc(100vw-24px)] md:max-w-none relative" ref={trayRef}>
+      {/* Scroll fade indicators - mobile only */}
+      <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-background to-transparent pointer-events-none z-10 md:hidden" />
+      <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-background to-transparent pointer-events-none z-10 md:hidden" />
+      
       <div 
         className={cn(
           "flex items-center rounded-xl border border-border border-dashed transition-colors",
-          // Mobile: horizontal scroll strip
-          "flex-nowrap overflow-x-auto gap-4 px-4 py-3 min-h-[80px] scrollbar-hide",
+          // Mobile: horizontal scroll strip with padding for fade effect
+          "flex-nowrap overflow-x-auto gap-4 px-6 py-3 min-h-[80px] scrollbar-hide snap-x snap-mandatory",
           // Desktop: wrapped centered layout  
-          "md:flex-wrap md:overflow-visible md:gap-4 md:justify-center md:min-h-[120px] md:p-4"
+          "md:flex-wrap md:overflow-visible md:gap-4 md:justify-center md:min-h-[120px] md:p-4 md:snap-none"
         )}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
@@ -79,7 +83,7 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
           <p className="text-muted-foreground text-sm">All pieces placed!</p>
         ) : (
           unplacedPieces.map((piece) => (
-            <div key={piece.id} className="flex-shrink-0">
+            <div key={piece.id} className="flex-shrink-0 snap-start">
               <PuzzlePieceComponent
                 piece={piece}
                 cellSize={cellSize}
