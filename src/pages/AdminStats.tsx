@@ -1,0 +1,186 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Trophy, Clock, Target, TrendingUp } from 'lucide-react';
+
+interface DailyStats {
+  puzzle_seed: string;
+  completions: number;
+  avg_time: number;
+  fastest_time: number;
+}
+
+interface OverallStats {
+  totalCompletions: number;
+  avgCompletionTime: number;
+  fastestEver: number;
+  uniquePuzzles: number;
+}
+
+function formatTime(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  if (minutes > 0) {
+    return `${minutes}m ${remainingSeconds}s`;
+  }
+  return `${seconds}s`;
+}
+
+export default function AdminStats() {
+  const [dailyStats, setDailyStats] = useState<DailyStats[]>([]);
+  const [overallStats, setOverallStats] = useState<OverallStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchStats() {
+      try {
+        // Fetch all completions
+        const { data, error } = await supabase
+          .from('puzzle_completions')
+          .select('puzzle_seed, completion_time');
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          setLoading(false);
+          return;
+        }
+
+        // Group by puzzle_seed and calculate stats
+        const grouped = data.reduce((acc, row) => {
+          const seed = row.puzzle_seed;
+          if (!acc[seed]) {
+            acc[seed] = { times: [], count: 0 };
+          }
+          acc[seed].times.push(row.completion_time);
+          acc[seed].count++;
+          return acc;
+        }, {} as Record<string, { times: number[]; count: number }>);
+
+        const daily: DailyStats[] = Object.entries(grouped)
+          .map(([seed, stats]) => ({
+            puzzle_seed: seed,
+            completions: stats.count,
+            avg_time: stats.times.reduce((a, b) => a + b, 0) / stats.times.length,
+            fastest_time: Math.min(...stats.times),
+          }))
+          .sort((a, b) => b.puzzle_seed.localeCompare(a.puzzle_seed));
+
+        setDailyStats(daily);
+
+        // Calculate overall stats
+        const allTimes = data.map(d => d.completion_time);
+        setOverallStats({
+          totalCompletions: data.length,
+          avgCompletionTime: allTimes.reduce((a, b) => a + b, 0) / allTimes.length,
+          fastestEver: Math.min(...allTimes),
+          uniquePuzzles: Object.keys(grouped).length,
+        });
+      } catch (err) {
+        console.error('Failed to fetch stats:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchStats();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">Loading stats...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background p-6">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <h1 className="text-3xl font-bold text-foreground">Puzzle Stats Dashboard</h1>
+
+        {/* Overall Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Completions</CardTitle>
+              <Target className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{overallStats?.totalCompletions ?? 0}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Avg Completion Time</CardTitle>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {overallStats ? formatTime(overallStats.avgCompletionTime) : '-'}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Fastest Ever</CardTitle>
+              <Trophy className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {overallStats ? formatTime(overallStats.fastestEver) : '-'}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Unique Puzzles</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{overallStats?.uniquePuzzles ?? 0}</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Daily Stats Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Stats by Puzzle</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {dailyStats.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">No completions yet</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Puzzle Seed</TableHead>
+                    <TableHead className="text-right">Completions</TableHead>
+                    <TableHead className="text-right">Avg Time</TableHead>
+                    <TableHead className="text-right">Fastest Time</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {dailyStats.map((stat) => (
+                    <TableRow key={stat.puzzle_seed}>
+                      <TableCell className="font-mono">{stat.puzzle_seed}</TableCell>
+                      <TableCell className="text-right">{stat.completions}</TableCell>
+                      <TableCell className="text-right">{formatTime(stat.avg_time)}</TableCell>
+                      <TableCell className="text-right">{formatTime(stat.fastest_time)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
