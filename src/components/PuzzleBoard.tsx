@@ -138,14 +138,6 @@ export function PuzzleBoard({
         })
       )}
 
-      {/* Drop zone overlay when empty */}
-      {placedPieces.size === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <p className="text-muted-foreground text-sm font-medium opacity-50">
-            Drop pieces here
-          </p>
-        </div>
-      )}
     </div>
   );
 }
