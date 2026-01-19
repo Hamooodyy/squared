@@ -294,7 +294,12 @@ export function GeniusBox() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
+    <div className="min-h-screen flex flex-col items-center justify-start md:justify-center pt-16 md:pt-8 p-4 md:p-8">
+      {/* Theme Toggle at Top Right */}
+      <div className="fixed top-4 right-4 z-50">
+        <ThemeToggle />
+      </div>
+
       <Confetti trigger={isComplete} />
 
       {/* Touch Drag Layer */}
@@ -412,11 +417,6 @@ export function GeniusBox() {
             onTouchMove={handleTouchMove}
           />
         )}
-      </div>
-
-      {/* Theme Toggle at Bottom */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2">
-        <ThemeToggle />
       </div>
     </div>
   );
