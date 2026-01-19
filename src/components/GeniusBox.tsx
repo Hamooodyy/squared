@@ -312,6 +312,7 @@ export function GeniusBox() {
         userTime={savedCompletionTime ?? finalTime ?? 0}
         puzzleSeed={seed}
         piecesCount={pieces.length}
+        alreadyCompleted={alreadyCompleted}
       />
 
       {/* Header */}
