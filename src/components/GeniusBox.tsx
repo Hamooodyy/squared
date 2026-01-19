@@ -338,12 +338,32 @@ export function GeniusBox() {
       setTouchPosition(null);
     };
 
+    const handleDocumentTouchCancel = (e: TouchEvent) => {
+      e.preventDefault();
+      const currentDraggingFromBoard = draggingFromBoard;
+      
+      // Restore piece to original position if dragging from board
+      if (currentDraggingFromBoard) {
+        setPlacedPieces(prev => {
+          const newMap = new Map(prev);
+          newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
+          return newMap;
+        });
+      }
+      
+      setDraggingPiece(null);
+      setDraggingFromBoard(null);
+      setTouchPosition(null);
+    };
+
     document.addEventListener('touchmove', handleDocumentTouchMove, { passive: false });
     document.addEventListener('touchend', handleDocumentTouchEnd, { passive: false });
+    document.addEventListener('touchcancel', handleDocumentTouchCancel, { passive: false });
 
     return () => {
       document.removeEventListener('touchmove', handleDocumentTouchMove);
       document.removeEventListener('touchend', handleDocumentTouchEnd);
+      document.removeEventListener('touchcancel', handleDocumentTouchCancel);
     };
   }, [draggingPiece, draggingFromBoard, handleDropInternal, handleDropToTrayInternal]);
 
