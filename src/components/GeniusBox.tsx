@@ -24,6 +24,7 @@ export function GeniusBox() {
   const [pieces, setPieces] = useState<PuzzlePiece[]>([]);
   const [placedPieces, setPlacedPieces] = useState<Map<number, { x: number; y: number }>>(new Map());
   const [draggingPiece, setDraggingPiece] = useState<PuzzlePiece | null>(null);
+  const [draggingFromBoard, setDraggingFromBoard] = useState<{ pieceId: number; position: { x: number; y: number } } | null>(null);
   const [isComplete, setIsComplete] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
   const [finalTime, setFinalTime] = useState<number | undefined>();
@@ -71,13 +72,12 @@ export function GeniusBox() {
   const handleDragStart = useCallback((e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => {
     setDraggingPiece(piece);
     
-    // Remove from placed pieces if it was placed
+    // Track if dragging from board (don't remove yet, just track)
     if (placedPieces.has(piece.id)) {
-      setPlacedPieces(prev => {
-        const newMap = new Map(prev);
-        newMap.delete(piece.id);
-        return newMap;
-      });
+      const position = placedPieces.get(piece.id)!;
+      setDraggingFromBoard({ pieceId: piece.id, position });
+    } else {
+      setDraggingFromBoard(null);
     }
     
     if (!hasStarted) {
@@ -92,7 +92,9 @@ export function GeniusBox() {
   }, [hasStarted, placedPieces]);
 
   const handleDragEnd = useCallback(() => {
+    // If drag ends without a successful drop, piece stays where it was
     setDraggingPiece(null);
+    setDraggingFromBoard(null);
   }, []);
 
   const handleDrop = useCallback((dropX: number, dropY: number) => {
@@ -108,11 +110,12 @@ export function GeniusBox() {
       const gridY = dropY + cell.y - minY;
       if (gridX < 0 || gridX >= GRID_SIZE || gridY < 0 || gridY >= GRID_SIZE) {
         setDraggingPiece(null);
+        setDraggingFromBoard(null);
         return;
       }
     }
 
-    // Check for overlaps with other placed pieces
+    // Check for overlaps with other placed pieces (excluding the piece being dragged)
     const newGrid: boolean[][] = Array(GRID_SIZE)
       .fill(null)
       .map(() => Array(GRID_SIZE).fill(false));
@@ -140,17 +143,19 @@ export function GeniusBox() {
       const gridY = dropY + cell.y - minY;
       if (newGrid[gridY][gridX]) {
         setDraggingPiece(null);
+        setDraggingFromBoard(null);
         return;
       }
     }
 
-    // Place the piece
+    // Place the piece at new location
     setPlacedPieces(prev => {
       const newMap = new Map(prev);
       newMap.set(piece.id, { x: dropX, y: dropY });
       return newMap;
     });
     setDraggingPiece(null);
+    setDraggingFromBoard(null);
   }, [draggingPiece, pieces, placedPieces]);
 
   const handleReset = () => {
@@ -160,19 +165,8 @@ export function GeniusBox() {
     setFinalTime(undefined);
     setCurrentTime(0);
     setHasStarted(false);
+    setDraggingFromBoard(null);
   };
-
-  const handlePiecePickup = useCallback((piece: PuzzlePiece) => {
-    // Set the dragging piece - this returns it to the tray for re-dragging
-    setDraggingPiece(piece);
-    if (placedPieces.has(piece.id)) {
-      setPlacedPieces(prev => {
-        const newMap = new Map(prev);
-        newMap.delete(piece.id);
-        return newMap;
-      });
-    }
-  }, [placedPieces]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
@@ -241,6 +235,7 @@ export function GeniusBox() {
           placedPieces={placedPieces}
           pieces={pieces}
           draggingPiece={draggingPiece}
+          draggingFromBoardId={draggingFromBoard?.pieceId ?? null}
           onDrop={handleDrop}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
