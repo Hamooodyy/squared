@@ -9,6 +9,7 @@ import { NextPuzzleCountdown } from './NextPuzzleCountdown';
 import { TouchDragLayer } from './TouchDragLayer';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime } from '@/lib/completionStorage';
+import { haptics } from '@/lib/haptics';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -114,6 +115,8 @@ export function GeniusBox() {
         setTimerRunning(false);
         setFinalTime(currentTime);
         setShowCompletionModal(true);
+        // Haptic feedback on puzzle completion
+        haptics.success();
         // Save completion to localStorage
         markPuzzleCompleted(seed, currentTime);
       }
@@ -124,6 +127,9 @@ export function GeniusBox() {
     // Disable interactions if already completed
     if (alreadyCompleted) return;
 
+    // Haptic feedback on pickup
+    haptics.light();
+    
     setDraggingPiece(piece);
     
     // Track if dragging from board (don't remove yet, just track)
@@ -211,6 +217,10 @@ export function GeniusBox() {
       newMap.set(piece.id, { x: dropX, y: dropY });
       return newMap;
     });
+    
+    // Haptic feedback on successful placement
+    haptics.medium();
+    
     return true;
   }, [draggingPiece, pieces, placedPieces]);
 
@@ -222,6 +232,9 @@ export function GeniusBox() {
 
   const handleDropToTrayInternal = useCallback(() => {
     if (!draggingPiece) return;
+    
+    // Haptic feedback on return to tray
+    haptics.warning();
     
     // Add to returning animation set
     setReturningToTrayIds(prev => new Set(prev).add(draggingPiece.id));
