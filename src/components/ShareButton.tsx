@@ -17,7 +17,7 @@ export function ShareButton({ time, piecesCount }: ShareButtonProps) {
       day: 'numeric' 
     });
     
-    const shareText = `🧩 Genius Box - ${today}
+    const shareText = `🧩 s² - ${today}
 ⏱️ ${formatTime(time)}
 📦 ${piecesCount} pieces
 
@@ -26,7 +26,7 @@ Can you beat my time? Play at ${window.location.origin}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Genius Box',
+          title: 's²',
           text: shareText,
         });
       } catch (err) {

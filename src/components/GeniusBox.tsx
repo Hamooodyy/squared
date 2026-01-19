@@ -70,6 +70,16 @@ export function GeniusBox() {
 
   const handleDragStart = useCallback((e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => {
     setDraggingPiece(piece);
+    
+    // Remove from placed pieces if it was placed
+    if (placedPieces.has(piece.id)) {
+      setPlacedPieces(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(piece.id);
+        return newMap;
+      });
+    }
+    
     if (!hasStarted) {
       setHasStarted(true);
       setTimerRunning(true);
@@ -79,7 +89,7 @@ export function GeniusBox() {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', piece.id.toString());
     }
-  }, [hasStarted]);
+  }, [hasStarted, placedPieces]);
 
   const handleDragEnd = useCallback(() => {
     setDraggingPiece(null);
@@ -153,6 +163,17 @@ export function GeniusBox() {
     setHasStarted(false);
   };
 
+  const handlePiecePickup = (piece: PuzzlePiece) => {
+    setDraggingPiece(piece);
+    if (placedPieces.has(piece.id)) {
+      setPlacedPieces(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(piece.id);
+        return newMap;
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
       <Confetti trigger={isComplete} />
@@ -160,7 +181,7 @@ export function GeniusBox() {
       {/* Header */}
       <header className="text-center mb-6 animate-fade-in">
         <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground mb-2">
-          Genius Box
+          s<sup>2</sup>
         </h1>
         <p className="text-muted-foreground text-sm md:text-base">
           {getTodayDateString()}
@@ -220,6 +241,7 @@ export function GeniusBox() {
           placedPieces={placedPieces}
           pieces={pieces}
           onDrop={handleDrop}
+          onPiecePickup={handlePiecePickup}
           isComplete={isComplete}
         />
 
@@ -245,11 +267,6 @@ export function GeniusBox() {
           <ShareButton time={finalTime || 0} piecesCount={pieces.length} />
         </div>
       )}
-
-      {/* Footer */}
-      <footer className="mt-auto pt-8 text-center text-sm text-muted-foreground">
-        <p>A new puzzle every day • Same puzzle for everyone</p>
-      </footer>
     </div>
   );
 }
