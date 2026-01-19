@@ -109,7 +109,7 @@ export function CompletionModal({
             <div>
               <p className="font-medium">Come back tomorrow!</p>
               <p className="text-sm text-muted-foreground">
-                A new puzzle awaits you every day.
+                A new challenge awaits you every day!
               </p>
             </div>
           </div>
