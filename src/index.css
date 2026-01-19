@@ -130,6 +130,15 @@
   .piece-shadow-drag {
     box-shadow: var(--shadow-piece-drag);
   }
+
+  /* Hide scrollbar for horizontal tray on mobile */
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
 
 @keyframes celebrate {
