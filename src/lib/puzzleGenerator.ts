@@ -49,88 +49,12 @@ const pieceTemplates: { x: number; y: number }[][] = [
   [{ x: 0, y: 0 }],
 ];
 
-// Build adjacency map to determine which pieces touch each other
-function buildAdjacencyMap(pieces: PuzzlePiece[], gridSize: number): Map<number, Set<number>> {
-  const grid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
-  
-  // Fill grid with piece IDs
-  pieces.forEach(piece => {
-    piece.cells.forEach(cell => {
-      if (cell.x >= 0 && cell.x < gridSize && cell.y >= 0 && cell.y < gridSize) {
-        grid[cell.y][cell.x] = piece.id;
-      }
-    });
+// Assign unique colors to each piece - every piece gets a different color
+function assignColors(pieces: PuzzlePiece[]): void {
+  // Assign each piece a unique color (1 through n)
+  pieces.forEach((piece, index) => {
+    piece.color = (index % 15) + 1;
   });
-  
-  const adjacency = new Map<number, Set<number>>();
-  pieces.forEach(piece => adjacency.set(piece.id, new Set()));
-  
-  // Check each cell for neighbors
-  const directions = [
-    { dx: 1, dy: 0 },
-    { dx: -1, dy: 0 },
-    { dx: 0, dy: 1 },
-    { dx: 0, dy: -1 },
-  ];
-  
-  for (let y = 0; y < gridSize; y++) {
-    for (let x = 0; x < gridSize; x++) {
-      const pieceId = grid[y][x];
-      if (pieceId === -1) continue;
-      
-      for (const { dx, dy } of directions) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize) {
-          const neighborId = grid[ny][nx];
-          if (neighborId !== -1 && neighborId !== pieceId) {
-            adjacency.get(pieceId)!.add(neighborId);
-          }
-        }
-      }
-    }
-  }
-  
-  return adjacency;
-}
-
-// Assign colors using graph coloring to ensure adjacent pieces have different colors
-function assignColors(pieces: PuzzlePiece[], adjacencyMap: Map<number, Set<number>>): void {
-  const numColors = 10;
-  
-  // Sort pieces by number of neighbors (most constrained first)
-  const sortedPieces = [...pieces].sort((a, b) => {
-    const aNeighbors = adjacencyMap.get(a.id)?.size || 0;
-    const bNeighbors = adjacencyMap.get(b.id)?.size || 0;
-    return bNeighbors - aNeighbors;
-  });
-  
-  const colorAssignment = new Map<number, number>();
-  
-  for (const piece of sortedPieces) {
-    const neighbors = adjacencyMap.get(piece.id) || new Set();
-    const usedColors = new Set<number>();
-    
-    // Find colors used by neighbors
-    for (const neighborId of neighbors) {
-      const neighborColor = colorAssignment.get(neighborId);
-      if (neighborColor !== undefined) {
-        usedColors.add(neighborColor);
-      }
-    }
-    
-    // Find the first available color
-    let assignedColor = 1;
-    for (let c = 1; c <= numColors; c++) {
-      if (!usedColors.has(c)) {
-        assignedColor = c;
-        break;
-      }
-    }
-    
-    colorAssignment.set(piece.id, assignedColor);
-    piece.color = assignedColor;
-  }
 }
 
 // Generate a solvable puzzle by placing pieces on a grid
@@ -193,9 +117,8 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
     }
   }
   
-  // Apply graph coloring to ensure adjacent pieces have different colors
-  const adjacencyMap = buildAdjacencyMap(pieces, gridSize);
-  assignColors(pieces, adjacencyMap);
+  // Assign unique colors to each piece
+  assignColors(pieces);
   
   return pieces;
 }

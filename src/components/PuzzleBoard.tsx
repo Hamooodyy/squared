@@ -25,6 +25,11 @@ const pieceColors: Record<number, string> = {
   8: 'bg-piece-8',
   9: 'bg-piece-9',
   10: 'bg-piece-10',
+  11: 'bg-piece-11',
+  12: 'bg-piece-12',
+  13: 'bg-piece-13',
+  14: 'bg-piece-14',
+  15: 'bg-piece-15',
 };
 
 export function PuzzleBoard({
@@ -64,7 +69,6 @@ export function PuzzleBoard({
   };
 
   const boardSize = gridSize * cellSize;
-  const borderWidth = 4;
 
   // Build a grid showing placed pieces with piece reference
   const grid: ({ color: number; pieceId: number } | null)[][] = Array(gridSize)
@@ -153,21 +157,25 @@ export function PuzzleBoard({
       cellDiv.style.width = `${cellSize - 4}px`;
       cellDiv.style.height = `${cellSize - 4}px`;
       cellDiv.style.borderRadius = '4px';
-      const colorClass = pieceColors[piece.color] || 'bg-piece-1';
       // Get computed color from CSS variable
-      const colorMap: Record<string, string> = {
-        'bg-piece-1': 'hsl(0, 80%, 60%)',
-        'bg-piece-2': 'hsl(30, 80%, 55%)',
-        'bg-piece-3': 'hsl(50, 80%, 50%)',
-        'bg-piece-4': 'hsl(120, 60%, 45%)',
-        'bg-piece-5': 'hsl(180, 60%, 45%)',
-        'bg-piece-6': 'hsl(200, 70%, 50%)',
-        'bg-piece-7': 'hsl(260, 60%, 55%)',
-        'bg-piece-8': 'hsl(300, 50%, 55%)',
-        'bg-piece-9': 'hsl(340, 70%, 55%)',
-        'bg-piece-10': 'hsl(15, 70%, 50%)',
+      const colorMap: Record<number, string> = {
+        1: 'hsl(0, 80%, 60%)',
+        2: 'hsl(30, 90%, 55%)',
+        3: 'hsl(50, 95%, 50%)',
+        4: 'hsl(80, 65%, 45%)',
+        5: 'hsl(140, 60%, 42%)',
+        6: 'hsl(175, 70%, 45%)',
+        7: 'hsl(195, 85%, 50%)',
+        8: 'hsl(220, 75%, 55%)',
+        9: 'hsl(255, 65%, 60%)',
+        10: 'hsl(280, 60%, 58%)',
+        11: 'hsl(310, 65%, 55%)',
+        12: 'hsl(340, 75%, 58%)',
+        13: 'hsl(15, 85%, 52%)',
+        14: 'hsl(95, 55%, 48%)',
+        15: 'hsl(205, 70%, 48%)',
       };
-      cellDiv.style.backgroundColor = colorMap[colorClass] || 'hsl(0, 80%, 60%)';
+      cellDiv.style.backgroundColor = colorMap[piece.color] || 'hsl(0, 80%, 60%)';
       dragImage.appendChild(cellDiv);
     });
     
@@ -184,7 +192,7 @@ export function PuzzleBoard({
   return (
     <div
       className={`
-        relative rounded-xl overflow-hidden
+        relative rounded-xl
         bg-board border-4 border-border
         transition-all duration-500
         ${isComplete ? 'animate-celebrate animate-pulse-success' : ''}
@@ -194,27 +202,27 @@ export function PuzzleBoard({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Grid lines - adjusted to not extend past edges */}
-      <div className="absolute inset-0 pointer-events-none">
+      {/* Grid lines - inset to stay within border */}
+      <div className="absolute pointer-events-none" style={{ inset: 0 }}>
         {Array.from({ length: gridSize - 1 }).map((_, i) => (
-          <div key={`v-${i}`}>
+          <div key={`lines-${i}`}>
             {/* Vertical lines */}
             <div
               className="absolute bg-board-grid"
               style={{
                 left: (i + 1) * cellSize - 1,
-                top: borderWidth,
+                top: 0,
                 width: 2,
-                height: boardSize - borderWidth * 2,
+                height: boardSize - 4,
               }}
             />
             {/* Horizontal lines */}
             <div
               className="absolute bg-board-grid"
               style={{
-                left: borderWidth,
+                left: 0,
                 top: (i + 1) * cellSize - 1,
-                width: boardSize - borderWidth * 2,
+                width: boardSize - 4,
                 height: 2,
               }}
             />

@@ -21,6 +21,11 @@ const pieceColors: Record<number, string> = {
   8: 'bg-piece-8',
   9: 'bg-piece-9',
   10: 'bg-piece-10',
+  11: 'bg-piece-11',
+  12: 'bg-piece-12',
+  13: 'bg-piece-13',
+  14: 'bg-piece-14',
+  15: 'bg-piece-15',
 };
 
 export function PuzzlePieceComponent({
@@ -79,7 +84,7 @@ export function PuzzlePieceComponent({
       className={`
         relative cursor-grab active:cursor-grabbing
         transition-all duration-200 ease-out
-        ${isDragging ? 'piece-shadow-drag scale-110 z-50 opacity-50' : 'piece-shadow hover:piece-shadow-hover hover:scale-105'}
+        ${isDragging ? 'scale-110 z-50 opacity-50' : 'hover:scale-105'}
       `}
       style={{
         width: bounds.width,

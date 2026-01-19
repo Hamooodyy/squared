@@ -70,6 +70,11 @@ export default {
           8: "hsl(var(--piece-8))",
           9: "hsl(var(--piece-9))",
           10: "hsl(var(--piece-10))",
+          11: "hsl(var(--piece-11))",
+          12: "hsl(var(--piece-12))",
+          13: "hsl(var(--piece-13))",
+          14: "hsl(var(--piece-14))",
+          15: "hsl(var(--piece-15))",
         },
       },
       borderRadius: {
