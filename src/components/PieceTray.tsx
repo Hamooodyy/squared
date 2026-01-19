@@ -11,6 +11,8 @@ interface PieceTrayProps {
   onDragEnd: () => void;
   onDropToTray?: () => void;
   onTouchMove?: (e: React.TouchEvent, piece: PuzzlePiece) => void;
+  returningPieceIds?: Set<number>;
+  onReturnAnimationComplete?: (pieceId: number) => void;
 }
 
 export interface PieceTrayRef {
@@ -27,6 +29,8 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
   onDragEnd,
   onDropToTray,
   onTouchMove,
+  returningPieceIds,
+  onReturnAnimationComplete,
 }, ref) => {
   const trayRef = useRef<HTMLDivElement>(null);
   const unplacedPieces = pieces.filter(p => !placedPieceIds.has(p.id));
@@ -74,9 +78,11 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
               cellSize={cellSize}
               isPlaced={false}
               isDragging={draggingPiece?.id === piece.id}
+              isReturning={returningPieceIds?.has(piece.id) ?? false}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
               onTouchMove={onTouchMove}
+              onReturnAnimationComplete={onReturnAnimationComplete}
             />
           ))
         )}
