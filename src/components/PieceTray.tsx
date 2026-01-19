@@ -1,6 +1,7 @@
 import { forwardRef, useRef, useImperativeHandle } from 'react';
 import { PuzzlePiece } from '@/lib/puzzleGenerator';
 import { PuzzlePieceComponent } from './PuzzlePiece';
+import { cn } from '@/lib/utils';
 
 interface PieceTrayProps {
   pieces: PuzzlePiece[];
@@ -62,9 +63,15 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
   };
 
   return (
-    <div className="w-full max-w-[340px] md:max-w-none" ref={trayRef}>
+    <div className="w-full" ref={trayRef}>
       <div 
-        className="flex flex-wrap gap-3 md:gap-4 justify-center items-center p-3 md:p-4 min-h-[100px] md:min-h-[120px] rounded-xl border border-border border-dashed transition-colors"
+        className={cn(
+          "flex items-center rounded-xl border border-border border-dashed transition-colors",
+          // Mobile: horizontal scroll strip
+          "flex-nowrap overflow-x-auto gap-4 px-4 py-3 min-h-[80px] scrollbar-hide",
+          // Desktop: wrapped centered layout  
+          "md:flex-wrap md:overflow-visible md:gap-4 md:justify-center md:min-h-[120px] md:p-4"
+        )}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
