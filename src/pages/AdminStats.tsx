@@ -6,6 +6,7 @@ import { Trophy, Clock, Target, TrendingUp } from 'lucide-react';
 
 interface DailyStats {
   puzzle_seed: string;
+  date: string;
   completions: number;
   avg_time: number;
   fastest_time: number;
@@ -60,12 +61,30 @@ export default function AdminStats() {
         }, {} as Record<string, { times: number[]; count: number }>);
 
         const daily: DailyStats[] = Object.entries(grouped)
-          .map(([seed, stats]) => ({
-            puzzle_seed: seed,
-            completions: stats.count,
-            avg_time: stats.times.reduce((a, b) => a + b, 0) / stats.times.length,
-            fastest_time: Math.min(...stats.times),
-          }))
+          .map(([seed, stats]) => {
+            // Parse seed format "YYYY-M-D" to readable date
+            const parts = seed.split('-');
+            let dateStr = seed;
+            if (parts.length === 3) {
+              const year = parseInt(parts[0]);
+              const month = parseInt(parts[1]);
+              const day = parseInt(parts[2]);
+              const date = new Date(year, month, day);
+              dateStr = date.toLocaleDateString('en-US', { 
+                weekday: 'short', 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric' 
+              });
+            }
+            return {
+              puzzle_seed: seed,
+              date: dateStr,
+              completions: stats.count,
+              avg_time: stats.times.reduce((a, b) => a + b, 0) / stats.times.length,
+              fastest_time: Math.min(...stats.times),
+            };
+          })
           .sort((a, b) => b.puzzle_seed.localeCompare(a.puzzle_seed));
 
         setDailyStats(daily);
@@ -160,7 +179,8 @@ export default function AdminStats() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Puzzle Seed</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="font-mono text-xs">Seed</TableHead>
                     <TableHead className="text-right">Completions</TableHead>
                     <TableHead className="text-right">Avg Time</TableHead>
                     <TableHead className="text-right">Fastest Time</TableHead>
@@ -169,7 +189,8 @@ export default function AdminStats() {
                 <TableBody>
                   {dailyStats.map((stat) => (
                     <TableRow key={stat.puzzle_seed}>
-                      <TableCell className="font-mono">{stat.puzzle_seed}</TableCell>
+                      <TableCell>{stat.date}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{stat.puzzle_seed}</TableCell>
                       <TableCell className="text-right">{stat.completions}</TableCell>
                       <TableCell className="text-right">{formatTime(stat.avg_time)}</TableCell>
                       <TableCell className="text-right">{formatTime(stat.fastest_time)}</TableCell>
