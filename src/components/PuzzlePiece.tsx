@@ -90,10 +90,8 @@ export function PuzzlePieceComponent({
     onTouchMove?.(e, piece);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    e.preventDefault();
-    onDragEnd();
-  };
+  // Note: Touch end is handled by document-level listener in GeniusBox
+  // to prevent race conditions and ensure consistent behavior
 
   const handleAnimationEnd = () => {
     if (isReturning && onReturnAnimationComplete) {
@@ -108,7 +106,6 @@ export function PuzzlePieceComponent({
       onDragEnd={onDragEnd}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
       onAnimationEnd={handleAnimationEnd}
       className={`
         relative cursor-grab active:cursor-grabbing

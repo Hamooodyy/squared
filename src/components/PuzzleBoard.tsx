@@ -255,10 +255,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
     onTouchMove?.(e, piece);
   };
 
-  const handlePieceTouchEnd = (e: React.TouchEvent) => {
-    e.preventDefault();
-    onDragEnd();
-  };
+  // Note: Touch end is handled by document-level listener in GeniusBox
+  // to prevent race conditions with desktop drag-end behavior
 
   return (
     <div
@@ -359,7 +357,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
                   handlePieceTouchStart(e, piece);
                 }
               }}
-              onTouchEnd={handlePieceTouchEnd}
               onMouseEnter={() => setHoveredPieceId(cell.pieceId)}
               onMouseLeave={() => setHoveredPieceId(null)}
             />
