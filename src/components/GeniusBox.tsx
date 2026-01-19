@@ -1,11 +1,12 @@
-import { useState, useCallback, useEffect } from 'react';
-import { PuzzleBoard } from './PuzzleBoard';
-import { PieceTray } from './PieceTray';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { PuzzleBoard, PuzzleBoardRef } from './PuzzleBoard';
+import { PieceTray, PieceTrayRef } from './PieceTray';
 import { Timer } from './Timer';
 import { Confetti } from './Confetti';
 import { CompletionModal } from './CompletionModal';
 import { ThemeToggle } from './ThemeToggle';
 import { NextPuzzleCountdown } from './NextPuzzleCountdown';
+import { TouchDragLayer } from './TouchDragLayer';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime } from '@/lib/completionStorage';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
@@ -36,6 +37,13 @@ export function GeniusBox() {
   const [hasStarted, setHasStarted] = useState(false);
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [savedCompletionTime, setSavedCompletionTime] = useState<number | null>(null);
+  
+  // Touch drag state
+  const [touchPosition, setTouchPosition] = useState<{ x: number; y: number } | null>(null);
+  
+  // Refs for hit detection
+  const boardRef = useRef<PuzzleBoardRef>(null);
+  const trayRef = useRef<PieceTrayRef>(null);
 
   // Check if already completed and generate puzzle on mount
   useEffect(() => {
@@ -117,20 +125,47 @@ export function GeniusBox() {
       setTimerRunning(true);
     }
     
+    // Set initial touch position for touch events
+    if ('touches' in e && e.touches.length > 0) {
+      const touch = e.touches[0];
+      setTouchPosition({ x: touch.clientX, y: touch.clientY });
+    }
+    
     if ('dataTransfer' in e) {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', piece.id.toString());
     }
   }, [hasStarted, placedPieces, alreadyCompleted]);
 
-  const handleDragEnd = useCallback(() => {
-    // If drag ends without a successful drop, piece stays where it was
-    setDraggingPiece(null);
-    setDraggingFromBoard(null);
+  const handleTouchMove = useCallback((e: React.TouchEvent, _piece: PuzzlePiece) => {
+    if (e.touches.length > 0) {
+      const touch = e.touches[0];
+      setTouchPosition({ x: touch.clientX, y: touch.clientY });
+    }
   }, []);
 
-  const handleDrop = useCallback((dropX: number, dropY: number) => {
-    if (!draggingPiece) return;
+  const handleDragEnd = useCallback(() => {
+    // For touch events, check if we need to place or return to tray
+    if (touchPosition && draggingPiece) {
+      // Check if over board
+      const gridPos = boardRef.current?.getGridPosition(touchPosition.x, touchPosition.y);
+      if (gridPos) {
+        // Try to place on board
+        handleDropInternal(gridPos.x, gridPos.y);
+      } else if (trayRef.current?.isPointInTray(touchPosition.x, touchPosition.y)) {
+        // Return to tray
+        handleDropToTrayInternal();
+      }
+      // If neither, piece stays where it was
+    }
+    
+    setDraggingPiece(null);
+    setDraggingFromBoard(null);
+    setTouchPosition(null);
+  }, [touchPosition, draggingPiece]);
+
+  const handleDropInternal = useCallback((dropX: number, dropY: number) => {
+    if (!draggingPiece) return false;
 
     const piece = draggingPiece;
     const minX = Math.min(...piece.cells.map(c => c.x));
@@ -141,9 +176,7 @@ export function GeniusBox() {
       const gridX = dropX + cell.x - minX;
       const gridY = dropY + cell.y - minY;
       if (gridX < 0 || gridX >= GRID_SIZE || gridY < 0 || gridY >= GRID_SIZE) {
-        setDraggingPiece(null);
-        setDraggingFromBoard(null);
-        return;
+        return false;
       }
     }
 
@@ -174,9 +207,7 @@ export function GeniusBox() {
       const gridX = dropX + cell.x - minX;
       const gridY = dropY + cell.y - minY;
       if (newGrid[gridY][gridX]) {
-        setDraggingPiece(null);
-        setDraggingFromBoard(null);
-        return;
+        return false;
       }
     }
 
@@ -186,11 +217,16 @@ export function GeniusBox() {
       newMap.set(piece.id, { x: dropX, y: dropY });
       return newMap;
     });
-    setDraggingPiece(null);
-    setDraggingFromBoard(null);
+    return true;
   }, [draggingPiece, pieces, placedPieces]);
 
-  const handleDropToTray = useCallback(() => {
+  const handleDrop = useCallback((dropX: number, dropY: number) => {
+    handleDropInternal(dropX, dropY);
+    setDraggingPiece(null);
+    setDraggingFromBoard(null);
+  }, [handleDropInternal]);
+
+  const handleDropToTrayInternal = useCallback(() => {
     if (!draggingPiece) return;
     
     // Remove the piece from placed pieces
@@ -199,9 +235,13 @@ export function GeniusBox() {
       newMap.delete(draggingPiece.id);
       return newMap;
     });
+  }, [draggingPiece]);
+
+  const handleDropToTray = useCallback(() => {
+    handleDropToTrayInternal();
     setDraggingPiece(null);
     setDraggingFromBoard(null);
-  }, [draggingPiece]);
+  }, [handleDropToTrayInternal]);
 
   const handleReset = () => {
     setPlacedPieces(new Map());
@@ -212,11 +252,19 @@ export function GeniusBox() {
     setCurrentTime(0);
     setHasStarted(false);
     setDraggingFromBoard(null);
+    setTouchPosition(null);
   };
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
       <Confetti trigger={isComplete} />
+
+      {/* Touch Drag Layer */}
+      <TouchDragLayer
+        piece={draggingPiece}
+        position={touchPosition}
+        cellSize={CELL_SIZE * 0.7}
+      />
 
       {/* Completion Modal */}
       <CompletionModal
@@ -298,6 +346,7 @@ export function GeniusBox() {
       {/* Game Area */}
       <div className="flex flex-col items-center gap-6 animate-scale-in">
         <PuzzleBoard
+          ref={boardRef}
           gridSize={GRID_SIZE}
           cellSize={CELL_SIZE}
           placedPieces={placedPieces}
@@ -307,13 +356,16 @@ export function GeniusBox() {
           onDrop={handleDrop}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onTouchMove={handleTouchMove}
           isComplete={isComplete}
+          touchPosition={touchPosition}
         />
 
         {isComplete ? (
           <NextPuzzleCountdown />
         ) : (
           <PieceTray
+            ref={trayRef}
             pieces={pieces}
             placedPieceIds={new Set(placedPieces.keys())}
             cellSize={CELL_SIZE * 0.7}
@@ -321,6 +373,7 @@ export function GeniusBox() {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onDropToTray={handleDropToTray}
+            onTouchMove={handleTouchMove}
           />
         )}
       </div>

@@ -8,6 +8,7 @@ interface PuzzlePieceProps {
   isDragging: boolean;
   onDragStart: (e: React.DragEvent | React.TouchEvent, piece: PuzzlePieceType) => void;
   onDragEnd: () => void;
+  onTouchMove?: (e: React.TouchEvent, piece: PuzzlePieceType) => void;
 }
 
 const pieceColors: Record<number, string> = {
@@ -35,6 +36,7 @@ export function PuzzlePieceComponent({
   isDragging,
   onDragStart,
   onDragEnd,
+  onTouchMove,
 }: PuzzlePieceProps) {
   // Calculate piece bounds
   const bounds = useMemo(() => {
@@ -74,17 +76,33 @@ export function PuzzlePieceComponent({
     onDragStart(e, piece);
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    e.preventDefault();
+    onDragStart(e, piece);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    e.preventDefault();
+    onTouchMove?.(e, piece);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    e.preventDefault();
+    onDragEnd();
+  };
+
   return (
     <div
       draggable
       onDragStart={handleDragStart}
       onDragEnd={onDragEnd}
-      onTouchStart={(e) => onDragStart(e, piece)}
-      onTouchEnd={onDragEnd}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
       className={`
         relative cursor-grab active:cursor-grabbing
         transition-all duration-200 ease-out
-        ${isDragging ? 'scale-110 z-50 opacity-50' : 'hover:scale-105'}
+        ${isDragging ? 'scale-110 z-50 opacity-30' : 'hover:scale-105'}
       `}
       style={{
         width: bounds.width,

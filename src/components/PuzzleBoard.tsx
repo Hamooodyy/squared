@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, forwardRef, useImperativeHandle, useRef } from 'react';
 import { PuzzlePiece } from '@/lib/puzzleGenerator';
 
 interface PuzzleBoardProps {
@@ -9,9 +9,16 @@ interface PuzzleBoardProps {
   draggingPiece: PuzzlePiece | null;
   draggingFromBoardId: number | null;
   onDrop: (x: number, y: number) => void;
-  onDragStart: (e: React.DragEvent, piece: PuzzlePiece) => void;
+  onDragStart: (e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => void;
   onDragEnd: () => void;
+  onTouchMove?: (e: React.TouchEvent, piece: PuzzlePiece) => void;
   isComplete: boolean;
+  touchPosition?: { x: number; y: number } | null;
+}
+
+export interface PuzzleBoardRef {
+  getBoardRect: () => DOMRect | null;
+  getGridPosition: (clientX: number, clientY: number) => { x: number; y: number } | null;
 }
 
 const pieceColors: Record<number, string> = {
@@ -32,7 +39,7 @@ const pieceColors: Record<number, string> = {
   15: 'bg-piece-15',
 };
 
-export function PuzzleBoard({
+export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
   gridSize,
   cellSize,
   placedPieces,
@@ -42,32 +49,41 @@ export function PuzzleBoard({
   onDrop,
   onDragStart,
   onDragEnd,
+  onTouchMove,
   isComplete,
-}: PuzzleBoardProps) {
+  touchPosition,
+}, ref) => {
+  const boardRef = useRef<HTMLDivElement>(null);
   const [hoverPosition, setHoverPosition] = useState<{ x: number; y: number } | null>(null);
   const [hoveredPieceId, setHoveredPieceId] = useState<number | null>(null);
 
-  const gap = 2; // Gap between cells
-  const innerCellSize = cellSize - gap; // Actual cell size after gap
-
-  // The app uses border-box globally, so a bordered element's inner (content) area is smaller.
-  // We make the outer size include the border so the inner grid is EXACTLY gridSize*cellSize.
+  const gap = 2;
+  const innerCellSize = cellSize - gap;
   const borderPx = 4;
   const contentSize = gridSize * cellSize;
   const outerSize = contentSize + borderPx * 2;
 
-  const getGridXY = useCallback((e: React.DragEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const localX = e.clientX - rect.left - borderPx;
-    const localY = e.clientY - rect.top - borderPx;
+  const getGridXYFromClient = useCallback((clientX: number, clientY: number) => {
+    if (!boardRef.current) return null;
+    const rect = boardRef.current.getBoundingClientRect();
+    const localX = clientX - rect.left - borderPx;
+    const localY = clientY - rect.top - borderPx;
 
     const x = Math.floor(localX / cellSize);
     const y = Math.floor(localY / cellSize);
 
-    // When hovering over the border area, don't show a hover position.
     if (x < 0 || x >= gridSize || y < 0 || y >= gridSize) return null;
     return { x, y };
   }, [borderPx, cellSize, gridSize]);
+
+  const getGridXY = useCallback((e: React.DragEvent) => {
+    return getGridXYFromClient(e.clientX, e.clientY);
+  }, [getGridXYFromClient]);
+
+  useImperativeHandle(ref, () => ({
+    getBoardRect: () => boardRef.current?.getBoundingClientRect() ?? null,
+    getGridPosition: getGridXYFromClient,
+  }));
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -106,9 +122,17 @@ export function PuzzleBoard({
     }
   });
 
+  // Calculate touch hover position
+  const touchHoverPosition = touchPosition && boardRef.current
+    ? getGridXYFromClient(touchPosition.x, touchPosition.y)
+    : null;
+
+  // Use touch position for hover if available, otherwise use mouse hover
+  const effectiveHoverPosition = touchHoverPosition ?? hoverPosition;
+
   // Calculate hover preview cells
   const getHoverCells = (): { x: number; y: number; valid: boolean }[] => {
-    if (!hoverPosition || !draggingPiece) return [];
+    if (!effectiveHoverPosition || !draggingPiece) return [];
     
     const piece = draggingPiece;
     const minX = Math.min(...piece.cells.map(c => c.x));
@@ -137,8 +161,8 @@ export function PuzzleBoard({
     });
     
     return piece.cells.map(cell => {
-      const gridX = hoverPosition.x + cell.x - minX;
-      const gridY = hoverPosition.y + cell.y - minY;
+      const gridX = effectiveHoverPosition.x + cell.x - minX;
+      const gridY = effectiveHoverPosition.y + cell.y - minY;
       const inBounds = gridX >= 0 && gridX < gridSize && gridY >= 0 && gridY < gridSize;
       const overlapping = inBounds && occupiedGrid[gridY]?.[gridX];
       return { x: gridX, y: gridY, valid: inBounds && !overlapping };
@@ -205,8 +229,24 @@ export function PuzzleBoard({
     onDragStart(e, piece);
   };
 
+  const handlePieceTouchStart = (e: React.TouchEvent, piece: PuzzlePiece) => {
+    e.preventDefault();
+    onDragStart(e, piece);
+  };
+
+  const handlePieceTouchMove = (e: React.TouchEvent, piece: PuzzlePiece) => {
+    e.preventDefault();
+    onTouchMove?.(e, piece);
+  };
+
+  const handlePieceTouchEnd = (e: React.TouchEvent) => {
+    e.preventDefault();
+    onDragEnd();
+  };
+
   return (
     <div
+      ref={boardRef}
       className={`
         relative rounded-xl overflow-hidden
         bg-board border-4 border-border
@@ -289,6 +329,7 @@ export function PuzzleBoard({
                 top: y * cellSize + gap / 2,
                 width: innerCellSize,
                 height: innerCellSize,
+                touchAction: 'none',
               }}
               draggable={!isDraggingThis}
               onDragStart={(e) => {
@@ -297,6 +338,17 @@ export function PuzzleBoard({
                 }
               }}
               onDragEnd={onDragEnd}
+              onTouchStart={(e) => {
+                if (piece && !isDraggingThis) {
+                  handlePieceTouchStart(e, piece);
+                }
+              }}
+              onTouchMove={(e) => {
+                if (piece && !isDraggingThis) {
+                  handlePieceTouchMove(e, piece);
+                }
+              }}
+              onTouchEnd={handlePieceTouchEnd}
               onMouseEnter={() => setHoveredPieceId(cell.pieceId)}
               onMouseLeave={() => setHoveredPieceId(null)}
             />
@@ -305,4 +357,6 @@ export function PuzzleBoard({
       )}
     </div>
   );
-}
+});
+
+PuzzleBoard.displayName = 'PuzzleBoard';
