@@ -49,15 +49,30 @@ export function PuzzleBoard({
 
   const gap = 2; // Gap between cells
   const innerCellSize = cellSize - gap; // Actual cell size after gap
-  const boardSize = gridSize * cellSize;
+
+  // The app uses border-box globally, so a bordered element's inner (content) area is smaller.
+  // We make the outer size include the border so the inner grid is EXACTLY gridSize*cellSize.
+  const borderPx = 4;
+  const contentSize = gridSize * cellSize;
+  const outerSize = contentSize + borderPx * 2;
+
+  const getGridXY = useCallback((e: React.DragEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const localX = e.clientX - rect.left - borderPx;
+    const localY = e.clientY - rect.top - borderPx;
+
+    const x = Math.floor(localX / cellSize);
+    const y = Math.floor(localY / cellSize);
+
+    // When hovering over the border area, don't show a hover position.
+    if (x < 0 || x >= gridSize || y < 0 || y >= gridSize) return null;
+    return { x, y };
+  }, [borderPx, cellSize, gridSize]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / cellSize);
-    const y = Math.floor((e.clientY - rect.top) / cellSize);
-    setHoverPosition({ x, y });
-  }, [cellSize]);
+    setHoverPosition(getGridXY(e));
+  }, [getGridXY]);
 
   const handleDragLeave = useCallback(() => {
     setHoverPosition(null);
@@ -65,11 +80,10 @@ export function PuzzleBoard({
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / cellSize);
-    const y = Math.floor((e.clientY - rect.top) / cellSize);
+    const pos = getGridXY(e);
     setHoverPosition(null);
-    onDrop(x, y);
+    if (!pos) return;
+    onDrop(pos.x, pos.y);
   };
 
   // Build a grid showing placed pieces with piece reference
@@ -199,14 +213,14 @@ export function PuzzleBoard({
         transition-all duration-500
         ${isComplete ? 'animate-celebrate animate-pulse-success' : ''}
       `}
-      style={{ width: boardSize, height: boardSize }}
+      style={{ width: outerSize, height: outerSize }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {/* CSS Grid for uniform cells */}
       <div 
-        className="absolute inset-0 grid"
+        className="absolute inset-0 grid pointer-events-none border border-board-grid box-border"
         style={{
           gridTemplateColumns: `repeat(${gridSize}, ${cellSize}px)`,
           gridTemplateRows: `repeat(${gridSize}, ${cellSize}px)`,
