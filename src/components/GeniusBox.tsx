@@ -54,6 +54,12 @@ export function GeniusBox() {
   
   // Touch drag state
   const [touchPosition, setTouchPosition] = useState<{ x: number; y: number } | null>(null);
+  const touchPositionRef = useRef<{ x: number; y: number } | null>(null);
+  
+  // Keep ref in sync with state for closure access
+  useEffect(() => {
+    touchPositionRef.current = touchPosition;
+  }, [touchPosition]);
   
   // Refs for hit detection
   const boardRef = useRef<PuzzleBoardRef>(null);
@@ -291,16 +297,42 @@ export function GeniusBox() {
 
     const handleDocumentTouchEnd = (e: TouchEvent) => {
       e.preventDefault();
-      // Use the latest touch position to determine drop target
-      const currentTouchPos = touchPosition;
-      if (currentTouchPos && draggingPiece) {
-        const gridPos = boardRef.current?.getGridPosition(currentTouchPos.x, currentTouchPos.y, draggingPiece);
+      // Use ref for latest touch position to avoid stale closure
+      const currentTouchPos = touchPositionRef.current;
+      const currentDraggingPiece = draggingPiece;
+      const currentDraggingFromBoard = draggingFromBoard;
+      
+      if (currentTouchPos && currentDraggingPiece) {
+        const gridPos = boardRef.current?.getGridPosition(currentTouchPos.x, currentTouchPos.y, currentDraggingPiece);
         if (gridPos) {
-          handleDropInternal(gridPos.x, gridPos.y);
+          const success = handleDropInternal(gridPos.x, gridPos.y);
+          if (!success && currentDraggingFromBoard) {
+            // Failed drop - restore to original position
+            setPlacedPieces(prev => {
+              const newMap = new Map(prev);
+              newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
+              return newMap;
+            });
+          }
         } else if (trayRef.current?.isPointInTray(currentTouchPos.x, currentTouchPos.y)) {
           handleDropToTrayInternal();
+        } else if (currentDraggingFromBoard) {
+          // Dropped outside valid area - restore original position
+          setPlacedPieces(prev => {
+            const newMap = new Map(prev);
+            newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
+            return newMap;
+          });
         }
+      } else if (currentDraggingFromBoard) {
+        // No touch position but we were dragging from board - restore
+        setPlacedPieces(prev => {
+          const newMap = new Map(prev);
+          newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
+          return newMap;
+        });
       }
+      
       setDraggingPiece(null);
       setDraggingFromBoard(null);
       setTouchPosition(null);
@@ -313,7 +345,7 @@ export function GeniusBox() {
       document.removeEventListener('touchmove', handleDocumentTouchMove);
       document.removeEventListener('touchend', handleDocumentTouchEnd);
     };
-  }, [draggingPiece, touchPosition, handleDropInternal, handleDropToTrayInternal]);
+  }, [draggingPiece, draggingFromBoard, handleDropInternal, handleDropToTrayInternal]);
 
   const handleReset = () => {
     // Add all placed piece IDs to returning animation
