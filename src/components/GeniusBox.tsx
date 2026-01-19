@@ -9,7 +9,6 @@ import { NextPuzzleCountdown } from './NextPuzzleCountdown';
 import { TouchDragLayer } from './TouchDragLayer';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime } from '@/lib/completionStorage';
-import { haptics } from '@/lib/haptics';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -115,8 +114,6 @@ export function GeniusBox() {
         setTimerRunning(false);
         setFinalTime(currentTime);
         setShowCompletionModal(true);
-        // Haptic feedback on puzzle completion
-        haptics.success();
         // Save completion to localStorage
         markPuzzleCompleted(seed, currentTime);
       }
@@ -127,9 +124,6 @@ export function GeniusBox() {
     // Disable interactions if already completed
     if (alreadyCompleted) return;
 
-    // Haptic feedback on pickup
-    haptics.light();
-    
     setDraggingPiece(piece);
     
     // Track if dragging from board (don't remove yet, just track)
@@ -217,19 +211,11 @@ export function GeniusBox() {
       newMap.set(piece.id, { x: dropX, y: dropY });
       return newMap;
     });
-    
-    // Haptic feedback on successful placement
-    haptics.medium();
-    
     return true;
   }, [draggingPiece, pieces, placedPieces]);
 
-  // Track if last drop was successful to prevent dragEnd from returning to tray
-  const lastDropSuccessRef = useRef(false);
-
   const handleDrop = useCallback((dropX: number, dropY: number) => {
-    const success = handleDropInternal(dropX, dropY);
-    lastDropSuccessRef.current = success;
+    handleDropInternal(dropX, dropY);
     setDraggingPiece(null);
     setDraggingFromBoard(null);
   }, [handleDropInternal]);
@@ -237,22 +223,16 @@ export function GeniusBox() {
   const handleDropToTrayInternal = useCallback(() => {
     if (!draggingPiece) return;
     
-    // Only trigger haptic and animation if the piece was actually on the board
-    if (placedPieces.has(draggingPiece.id)) {
-      // Haptic feedback on return to tray
-      haptics.warning();
-      
-      // Add to returning animation set
-      setReturningToTrayIds(prev => new Set(prev).add(draggingPiece.id));
-      
-      // Remove the piece from placed pieces
-      setPlacedPieces(prev => {
-        const newMap = new Map(prev);
-        newMap.delete(draggingPiece.id);
-        return newMap;
-      });
-    }
-  }, [draggingPiece, placedPieces]);
+    // Add to returning animation set
+    setReturningToTrayIds(prev => new Set(prev).add(draggingPiece.id));
+    
+    // Remove the piece from placed pieces
+    setPlacedPieces(prev => {
+      const newMap = new Map(prev);
+      newMap.delete(draggingPiece.id);
+      return newMap;
+    });
+  }, [draggingPiece]);
 
   const handleReturnAnimationComplete = useCallback((pieceId: number) => {
     setReturningToTrayIds(prev => {
@@ -289,12 +269,10 @@ export function GeniusBox() {
 
   // Desktop drag end handler - called when dropped outside any valid target
   const handleBoardDragEnd = useCallback(() => {
-    // Only return to tray if the drop wasn't already handled successfully
-    if (draggingPiece && draggingFromBoard && !lastDropSuccessRef.current) {
+    // If the drop wasn't handled (piece dropped outside board), return to tray
+    if (draggingPiece && draggingFromBoard) {
       handleDropToTrayInternal();
     }
-    // Reset the success flag
-    lastDropSuccessRef.current = false;
     setDraggingPiece(null);
     setDraggingFromBoard(null);
   }, [draggingPiece, draggingFromBoard, handleDropToTrayInternal]);
