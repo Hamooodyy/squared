@@ -25,55 +25,95 @@ export interface PuzzlePiece {
   color: number;
 }
 
-// Predefined piece templates that tessellate to form a 6x6 square
+// Predefined piece templates - prioritize larger pieces to get ~10 pieces total
+// Templates are sorted by size (largest first) to minimize piece count
 const pieceTemplates: { x: number; y: number }[][] = [
-  // L-shape
-  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 1, y: 2 }],
-  // Square
-  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }],
-  // Line
-  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }],
-  // T-shape
-  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }],
-  // Z-shape
-  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 1 }],
-  // Small L
-  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }],
-  // Straight 4
-  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 }],
-  // Corner
-  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }],
-  // Single + 2
-  [{ x: 0, y: 0 }, { x: 1, y: 0 }],
-  // Single
-  [{ x: 0, y: 0 }],
+  // 4-cell pieces (prioritized)
+  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 1, y: 2 }], // L-shape
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }], // Square
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }], // T-shape
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 1 }], // Z-shape
+  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 }], // Straight 4
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }], // Horizontal 4
+  // 3-cell pieces
+  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }], // Small L
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], // Corner
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }], // Line 3
+  [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }], // Vertical 3
+  // 2-cell pieces (fallback)
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }], // Horizontal 2
+  [{ x: 0, y: 0 }, { x: 0, y: 1 }], // Vertical 2
 ];
 
-// Assign unique colors to each piece - every piece gets a different color
+// Assign unique colors to each piece - every piece gets a different color (1-10)
 function assignColors(pieces: PuzzlePiece[]): void {
-  // Assign each piece a unique color (1 through n)
+  // Assign each piece a unique color (1 through 10)
   pieces.forEach((piece, index) => {
-    piece.color = (index % 15) + 1;
+    piece.color = (index % 10) + 1;
   });
 }
 
-// Generate a solvable puzzle by placing pieces on a grid
+// Generate a solvable puzzle targeting ~10 pieces
 export function generatePuzzle(seed: number): PuzzlePiece[] {
   const gridSize = 6;
+  const totalCells = gridSize * gridSize; // 36 cells
+  const targetPieces = 10;
+  const targetAvgSize = totalCells / targetPieces; // ~3.6 cells per piece
+  
   const grid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
   const pieces: PuzzlePiece[] = [];
   
   let pieceId = 0;
   let rng = seed;
   
+  // Sort templates by size (largest first), with some randomization within size groups
+  const getTemplatesBySize = () => {
+    const sized = pieceTemplates.map(t => ({ template: t, size: t.length }));
+    // Group by size and shuffle within groups
+    const groups = new Map<number, typeof sized>();
+    sized.forEach(item => {
+      const group = groups.get(item.size) || [];
+      group.push(item);
+      groups.set(item.size, group);
+    });
+    
+    // Sort groups by size descending, shuffle within each group
+    const result: { x: number; y: number }[][] = [];
+    [4, 3, 2].forEach(size => {
+      const group = groups.get(size) || [];
+      const shuffled = group.sort(() => seededRandom(rng++) - 0.5);
+      shuffled.forEach(item => result.push(item.template));
+    });
+    
+    return result;
+  };
+  
   // Fill the grid with pieces
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
       if (grid[y][x] === -1) {
-        // Find a piece that fits
-        const shuffledTemplates = [...pieceTemplates].sort(() => seededRandom(rng++) - 0.5);
+        // Calculate remaining cells and pieces needed
+        let remainingCells = 0;
+        for (let gy = 0; gy < gridSize; gy++) {
+          for (let gx = 0; gx < gridSize; gx++) {
+            if (grid[gy][gx] === -1) remainingCells++;
+          }
+        }
+        const piecesNeeded = targetPieces - pieces.length;
+        const idealSize = piecesNeeded > 0 ? Math.ceil(remainingCells / piecesNeeded) : 4;
         
-        for (const template of shuffledTemplates) {
+        // Get templates sorted by size preference
+        const sortedTemplates = getTemplatesBySize();
+        
+        // Try to find a piece that fits, preferring sizes close to ideal
+        let placed = false;
+        
+        for (const template of sortedTemplates) {
+          if (placed) break;
+          
+          // Skip templates too large or too small given remaining space
+          if (template.length > remainingCells) continue;
+          
           const rotations = getRotations(template);
           const shuffledRotations = rotations.sort(() => seededRandom(rng++) - 0.5);
           
@@ -92,26 +132,48 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
               pieces.push({
                 id: pieceId,
                 cells: placedCells,
-                color: 1 // Temporary, will be assigned by graph coloring
+                color: 1
               });
               
               pieceId++;
+              placed = true;
               break;
             }
           }
-          
-          if (grid[y][x] !== -1) break;
         }
         
-        // If still empty, place a single cell
-        if (grid[y][x] === -1) {
-          grid[y][x] = pieceId;
-          pieces.push({
-            id: pieceId,
-            cells: [{ x, y }],
-            color: 1 // Temporary
-          });
-          pieceId++;
+        // If still empty, place remaining cells as 2-cell pieces if possible
+        if (!placed && grid[y][x] === -1) {
+          // Try horizontal 2
+          if (x + 1 < gridSize && grid[y][x + 1] === -1) {
+            grid[y][x] = pieceId;
+            grid[y][x + 1] = pieceId;
+            pieces.push({
+              id: pieceId,
+              cells: [{ x, y }, { x: x + 1, y }],
+              color: 1
+            });
+            pieceId++;
+          } else if (y + 1 < gridSize && grid[y + 1][x] === -1) {
+            // Try vertical 2
+            grid[y][x] = pieceId;
+            grid[y + 1][x] = pieceId;
+            pieces.push({
+              id: pieceId,
+              cells: [{ x, y }, { x, y: y + 1 }],
+              color: 1
+            });
+            pieceId++;
+          } else {
+            // Single cell as last resort
+            grid[y][x] = pieceId;
+            pieces.push({
+              id: pieceId,
+              cells: [{ x, y }],
+              color: 1
+            });
+            pieceId++;
+          }
         }
       }
     }
