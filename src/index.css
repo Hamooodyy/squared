@@ -36,17 +36,22 @@
 
     --radius: 0.75rem;
 
-    /* Puzzle piece colors */
-    --piece-1: 350 75% 60%;
-    --piece-2: 25 85% 55%;
-    --piece-3: 45 90% 55%;
-    --piece-4: 145 60% 45%;
-    --piece-5: 190 70% 50%;
-    --piece-6: 220 70% 55%;
-    --piece-7: 270 60% 60%;
-    --piece-8: 320 65% 55%;
-    --piece-9: 165 55% 45%;
-    --piece-10: 15 80% 50%;
+    /* Puzzle piece colors - 15 unique vibrant colors */
+    --piece-1: 0 80% 60%;       /* Red */
+    --piece-2: 30 90% 55%;      /* Orange */
+    --piece-3: 50 95% 50%;      /* Yellow */
+    --piece-4: 80 65% 45%;      /* Lime */
+    --piece-5: 140 60% 42%;     /* Green */
+    --piece-6: 175 70% 45%;     /* Teal */
+    --piece-7: 195 85% 50%;     /* Cyan */
+    --piece-8: 220 75% 55%;     /* Blue */
+    --piece-9: 255 65% 60%;     /* Indigo */
+    --piece-10: 280 60% 58%;    /* Purple */
+    --piece-11: 310 65% 55%;    /* Magenta */
+    --piece-12: 340 75% 58%;    /* Pink */
+    --piece-13: 15 85% 52%;     /* Coral */
+    --piece-14: 95 55% 48%;     /* Olive */
+    --piece-15: 205 70% 48%;    /* Steel Blue */
 
     /* Game specific */
     --board-bg: 40 20% 92%;
