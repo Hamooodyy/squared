@@ -4,10 +4,15 @@ function seededRandom(seed: number) {
   return x - Math.floor(x);
 }
 
-// Get today's seed (same for everyone globally)
-export function getTodaySeed(): number {
+// Get today's seed string (same for everyone globally) - used for API
+export function getTodaySeedString(): string {
   const today = new Date();
-  const dateString = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+  return `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+}
+
+// Get today's seed as a number (same for everyone globally) - used for puzzle generation
+export function getTodaySeed(): number {
+  const dateString = getTodaySeedString();
   let hash = 0;
   for (let i = 0; i < dateString.length; i++) {
     const char = dateString.charCodeAt(i);
