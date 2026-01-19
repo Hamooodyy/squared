@@ -118,7 +118,7 @@ export function CompletionModal({
 
           {/* Share Button */}
           <div className="flex justify-center pt-2">
-            <ShareButton time={userTime} piecesCount={piecesCount} />
+            <ShareButton time={userTime} />
           </div>
         </div>
       </DialogContent>
