@@ -102,12 +102,15 @@ export function PuzzlePieceComponent({
       className={`
         relative cursor-grab active:cursor-grabbing
         transition-all duration-200 ease-out
-        ${isDragging ? 'scale-110 z-50 opacity-30' : 'hover:scale-105'}
+        ${isDragging ? 'scale-110 z-50 opacity-30 animate-drag-glow' : 'hover:scale-105 active:scale-95 active:animate-touch-pulse'}
       `}
       style={{
         width: bounds.width,
         height: bounds.height,
         touchAction: 'none',
+        // Add minimum touch target padding
+        padding: 4,
+        margin: -4,
       }}
     >
       {piece.cells.map((cell, index) => (
@@ -118,8 +121,8 @@ export function PuzzlePieceComponent({
             transition-colors duration-200
           `}
           style={{
-            left: (cell.x - bounds.offsetX) * cellSize,
-            top: (cell.y - bounds.offsetY) * cellSize,
+            left: (cell.x - bounds.offsetX) * cellSize + 4,
+            top: (cell.y - bounds.offsetY) * cellSize + 4,
             width: cellSize - 2,
             height: cellSize - 2,
           }}
