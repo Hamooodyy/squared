@@ -245,7 +245,7 @@ export function GeniusBox() {
           savedTime={savedCompletionTime}
         />
         
-        {alreadyCompleted ? (
+        {isComplete ? (
           <Button
             variant="outline"
             onClick={() => setShowCompletionModal(true)}
@@ -309,7 +309,7 @@ export function GeniusBox() {
           isComplete={isComplete}
         />
 
-        {!alreadyCompleted && (
+        {!isComplete && (
           <PieceTray
             pieces={pieces}
             placedPieceIds={new Set(placedPieces.keys())}
