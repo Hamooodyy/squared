@@ -224,8 +224,12 @@ export function GeniusBox() {
     return true;
   }, [draggingPiece, pieces, placedPieces]);
 
+  // Track if last drop was successful to prevent dragEnd from returning to tray
+  const lastDropSuccessRef = useRef(false);
+
   const handleDrop = useCallback((dropX: number, dropY: number) => {
-    handleDropInternal(dropX, dropY);
+    const success = handleDropInternal(dropX, dropY);
+    lastDropSuccessRef.current = success;
     setDraggingPiece(null);
     setDraggingFromBoard(null);
   }, [handleDropInternal]);
@@ -233,19 +237,22 @@ export function GeniusBox() {
   const handleDropToTrayInternal = useCallback(() => {
     if (!draggingPiece) return;
     
-    // Haptic feedback on return to tray
-    haptics.warning();
-    
-    // Add to returning animation set
-    setReturningToTrayIds(prev => new Set(prev).add(draggingPiece.id));
-    
-    // Remove the piece from placed pieces
-    setPlacedPieces(prev => {
-      const newMap = new Map(prev);
-      newMap.delete(draggingPiece.id);
-      return newMap;
-    });
-  }, [draggingPiece]);
+    // Only trigger haptic and animation if the piece was actually on the board
+    if (placedPieces.has(draggingPiece.id)) {
+      // Haptic feedback on return to tray
+      haptics.warning();
+      
+      // Add to returning animation set
+      setReturningToTrayIds(prev => new Set(prev).add(draggingPiece.id));
+      
+      // Remove the piece from placed pieces
+      setPlacedPieces(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(draggingPiece.id);
+        return newMap;
+      });
+    }
+  }, [draggingPiece, placedPieces]);
 
   const handleReturnAnimationComplete = useCallback((pieceId: number) => {
     setReturningToTrayIds(prev => {
@@ -282,10 +289,12 @@ export function GeniusBox() {
 
   // Desktop drag end handler - called when dropped outside any valid target
   const handleBoardDragEnd = useCallback(() => {
-    // If the drop wasn't handled (piece dropped outside board), return to tray
-    if (draggingPiece && draggingFromBoard) {
+    // Only return to tray if the drop wasn't already handled successfully
+    if (draggingPiece && draggingFromBoard && !lastDropSuccessRef.current) {
       handleDropToTrayInternal();
     }
+    // Reset the success flag
+    lastDropSuccessRef.current = false;
     setDraggingPiece(null);
     setDraggingFromBoard(null);
   }, [draggingPiece, draggingFromBoard, handleDropToTrayInternal]);
