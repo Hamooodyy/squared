@@ -16,8 +16,8 @@ interface CompletionModalProps {
   onOpenChange: (open: boolean) => void;
   userTime: number;
   puzzleSeed: number;
-  
   piecesCount: number;
+  alreadyCompleted: boolean;
 }
 
 function formatTime(seconds: number): string {
@@ -33,23 +33,26 @@ export function CompletionModal({
   userTime,
   puzzleSeed,
   piecesCount,
+  alreadyCompleted,
 }: CompletionModalProps) {
   const [stats, setStats] = useState<PuzzleStats | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const puzzleSeedString = getTodaySeedString();
 
   useEffect(() => {
-    if (isOpen && !hasSubmitted) {
-      // Submit the completion time (using string seed for API, milliseconds for time)
-      submitCompletion(puzzleSeedString, userTime * 1000).then((success) => {
-        if (success) {
-          setHasSubmitted(true);
-          // Fetch stats using the same string seed format as submission
-          getPuzzleStats(puzzleSeedString).then(setStats);
-        }
-      });
+    if (isOpen) {
+      // Only submit if this is a fresh completion (not returning to view results)
+      if (!hasSubmitted && !alreadyCompleted) {
+        submitCompletion(puzzleSeedString, userTime * 1000).then((success) => {
+          if (success) {
+            setHasSubmitted(true);
+          }
+        });
+      }
+      // Always fetch fresh stats when modal opens
+      getPuzzleStats(puzzleSeedString).then(setStats);
     }
-  }, [isOpen, hasSubmitted, puzzleSeedString, userTime]);
+  }, [isOpen, hasSubmitted, alreadyCompleted, puzzleSeedString, userTime]);
 
   const isBestTime = stats?.fastestTime !== null && userTime <= stats?.fastestTime;
 
