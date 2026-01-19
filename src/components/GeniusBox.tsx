@@ -152,11 +152,10 @@ export function GeniusBox() {
       if (gridPos) {
         // Try to place on board
         handleDropInternal(gridPos.x, gridPos.y);
-      } else if (trayRef.current?.isPointInTray(touchPosition.x, touchPosition.y)) {
-        // Return to tray
+      } else {
+        // Dropped outside board - return to tray
         handleDropToTrayInternal();
       }
-      // If neither, piece stays where it was
     }
     
     setDraggingPiece(null);
