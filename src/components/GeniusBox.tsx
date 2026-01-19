@@ -3,7 +3,8 @@ import { PuzzleBoard } from './PuzzleBoard';
 import { PieceTray } from './PieceTray';
 import { Timer } from './Timer';
 import { Confetti } from './Confetti';
-import { ShareButton } from './ShareButton';
+import { CompletionModal } from './CompletionModal';
+import { ThemeToggle } from './ThemeToggle';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
 import { RotateCcw, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ export function GeniusBox() {
   const [draggingPiece, setDraggingPiece] = useState<PuzzlePiece | null>(null);
   const [draggingFromBoard, setDraggingFromBoard] = useState<{ pieceId: number; position: { x: number; y: number } } | null>(null);
   const [isComplete, setIsComplete] = useState(false);
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
   const [finalTime, setFinalTime] = useState<number | undefined>();
   const [currentTime, setCurrentTime] = useState(0);
@@ -65,6 +67,7 @@ export function GeniusBox() {
         setIsComplete(true);
         setTimerRunning(false);
         setFinalTime(currentTime);
+        setShowCompletionModal(true);
       }
     }
   }, [placedPieces, pieces, currentTime]);
@@ -158,9 +161,23 @@ export function GeniusBox() {
     setDraggingFromBoard(null);
   }, [draggingPiece, pieces, placedPieces]);
 
+  const handleDropToTray = useCallback(() => {
+    if (!draggingPiece) return;
+    
+    // Remove the piece from placed pieces
+    setPlacedPieces(prev => {
+      const newMap = new Map(prev);
+      newMap.delete(draggingPiece.id);
+      return newMap;
+    });
+    setDraggingPiece(null);
+    setDraggingFromBoard(null);
+  }, [draggingPiece]);
+
   const handleReset = () => {
     setPlacedPieces(new Map());
     setIsComplete(false);
+    setShowCompletionModal(false);
     setTimerRunning(false);
     setFinalTime(undefined);
     setCurrentTime(0);
@@ -171,6 +188,15 @@ export function GeniusBox() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
       <Confetti trigger={isComplete} />
+
+      {/* Completion Modal */}
+      <CompletionModal
+        isOpen={showCompletionModal}
+        onOpenChange={setShowCompletionModal}
+        userTime={finalTime || 0}
+        puzzleSeed={seed}
+        piecesCount={pieces.length}
+      />
 
       {/* Header */}
       <header className="text-center mb-6 animate-fade-in">
@@ -249,21 +275,14 @@ export function GeniusBox() {
           draggingPiece={draggingPiece}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onDropToTray={handleDropToTray}
         />
       </div>
 
-      {/* Completion State */}
-      {isComplete && (
-        <div className="mt-8 text-center animate-fade-in">
-          <h2 className="text-2xl md:text-3xl font-serif font-bold text-success mb-2">
-            🎉 Puzzle Complete!
-          </h2>
-          <p className="text-muted-foreground mb-4">
-            You finished in {finalTime !== undefined ? `${Math.floor(finalTime / 60)}m ${finalTime % 60}s` : '0s'}
-          </p>
-          <ShareButton time={finalTime || 0} piecesCount={pieces.length} />
-        </div>
-      )}
+      {/* Theme Toggle at Bottom */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2">
+        <ThemeToggle />
+      </div>
     </div>
   );
 }
