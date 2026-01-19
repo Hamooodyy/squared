@@ -82,7 +82,7 @@ export function generatePuzzle(seed: number): PuzzlePiece[] {
   const gridSize = 6;
   const totalCells = gridSize * gridSize; // 36 cells
   const targetPieces = 10;
-  const maxShapeUsage = 2; // Maximum times a shape can be used
+  const maxShapeUsage = 1; // Each shape must be unique
   
   const grid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
   const pieces: PuzzlePiece[] = [];
