@@ -5,10 +5,9 @@ import { formatTime } from '@/lib/puzzleGenerator';
 
 interface ShareButtonProps {
   time: number;
-  piecesCount: number;
 }
 
-export function ShareButton({ time, piecesCount }: ShareButtonProps) {
+export function ShareButton({ time }: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
@@ -19,7 +18,6 @@ export function ShareButton({ time, piecesCount }: ShareButtonProps) {
     
     const shareText = `🧩 s² - ${today}
 ⏱️ ${formatTime(time)}
-📦 ${piecesCount} pieces
 
 Can you beat my time? Play at ${window.location.origin}`;
 
