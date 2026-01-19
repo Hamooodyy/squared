@@ -1,0 +1,88 @@
+import { useMemo } from 'react';
+import { PuzzlePiece as PuzzlePieceType } from '@/lib/puzzleGenerator';
+
+interface PuzzlePieceProps {
+  piece: PuzzlePieceType;
+  cellSize: number;
+  isPlaced: boolean;
+  isDragging: boolean;
+  onDragStart: (e: React.DragEvent | React.TouchEvent, piece: PuzzlePieceType) => void;
+  onDragEnd: () => void;
+}
+
+const pieceColors: Record<number, string> = {
+  1: 'bg-piece-1',
+  2: 'bg-piece-2',
+  3: 'bg-piece-3',
+  4: 'bg-piece-4',
+  5: 'bg-piece-5',
+  6: 'bg-piece-6',
+  7: 'bg-piece-7',
+  8: 'bg-piece-8',
+  9: 'bg-piece-9',
+  10: 'bg-piece-10',
+};
+
+export function PuzzlePieceComponent({
+  piece,
+  cellSize,
+  isPlaced,
+  isDragging,
+  onDragStart,
+  onDragEnd,
+}: PuzzlePieceProps) {
+  // Calculate piece bounds
+  const bounds = useMemo(() => {
+    const minX = Math.min(...piece.cells.map(c => c.x));
+    const maxX = Math.max(...piece.cells.map(c => c.x));
+    const minY = Math.min(...piece.cells.map(c => c.y));
+    const maxY = Math.max(...piece.cells.map(c => c.y));
+    
+    return {
+      width: (maxX - minX + 1) * cellSize,
+      height: (maxY - minY + 1) * cellSize,
+      offsetX: minX,
+      offsetY: minY,
+    };
+  }, [piece.cells, cellSize]);
+
+  const colorClass = pieceColors[piece.color] || 'bg-piece-1';
+
+  if (isPlaced) return null;
+
+  return (
+    <div
+      draggable
+      onDragStart={(e) => onDragStart(e, piece)}
+      onDragEnd={onDragEnd}
+      onTouchStart={(e) => onDragStart(e, piece)}
+      onTouchEnd={onDragEnd}
+      className={`
+        relative cursor-grab active:cursor-grabbing
+        transition-all duration-200 ease-out
+        ${isDragging ? 'piece-shadow-drag scale-110 z-50 opacity-90' : 'piece-shadow hover:piece-shadow-hover hover:scale-105'}
+      `}
+      style={{
+        width: bounds.width,
+        height: bounds.height,
+        touchAction: 'none',
+      }}
+    >
+      {piece.cells.map((cell, index) => (
+        <div
+          key={index}
+          className={`
+            absolute rounded-sm ${colorClass}
+            transition-colors duration-200
+          `}
+          style={{
+            left: (cell.x - bounds.offsetX) * cellSize,
+            top: (cell.y - bounds.offsetY) * cellSize,
+            width: cellSize - 2,
+            height: cellSize - 2,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
