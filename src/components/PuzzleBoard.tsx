@@ -339,13 +339,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
               }}
               onDragEnd={onDragEnd}
               onTouchStart={(e) => {
-                if (piece && !isDraggingThis) {
+                if (piece) {
                   handlePieceTouchStart(e, piece);
-                }
-              }}
-              onTouchMove={(e) => {
-                if (piece && !isDraggingThis) {
-                  handlePieceTouchMove(e, piece);
                 }
               }}
               onTouchEnd={handlePieceTouchEnd}
