@@ -50,17 +50,36 @@ export function PuzzlePieceComponent({
 
   if (isPlaced) return null;
 
+  const handleDragStart = (e: React.DragEvent) => {
+    // Create a custom drag image from the piece element
+    const elem = e.currentTarget as HTMLElement;
+    const clone = elem.cloneNode(true) as HTMLElement;
+    clone.style.position = 'absolute';
+    clone.style.top = '-9999px';
+    clone.style.left = '-9999px';
+    document.body.appendChild(clone);
+    
+    e.dataTransfer.setDragImage(clone, bounds.width / 2, bounds.height / 2);
+    
+    // Clean up clone after drag starts
+    setTimeout(() => {
+      document.body.removeChild(clone);
+    }, 0);
+    
+    onDragStart(e, piece);
+  };
+
   return (
     <div
       draggable
-      onDragStart={(e) => onDragStart(e, piece)}
+      onDragStart={handleDragStart}
       onDragEnd={onDragEnd}
       onTouchStart={(e) => onDragStart(e, piece)}
       onTouchEnd={onDragEnd}
       className={`
         relative cursor-grab active:cursor-grabbing
         transition-all duration-200 ease-out
-        ${isDragging ? 'piece-shadow-drag scale-110 z-50 opacity-90' : 'piece-shadow hover:piece-shadow-hover hover:scale-105'}
+        ${isDragging ? 'piece-shadow-drag scale-110 z-50 opacity-50' : 'piece-shadow hover:piece-shadow-hover hover:scale-105'}
       `}
       style={{
         width: bounds.width,

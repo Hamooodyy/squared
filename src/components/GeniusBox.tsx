@@ -101,16 +101,15 @@ export function GeniusBox() {
     const piece = draggingPiece;
     const minX = Math.min(...piece.cells.map(c => c.x));
     const minY = Math.min(...piece.cells.map(c => c.y));
-    const maxX = Math.max(...piece.cells.map(c => c.x));
-    const maxY = Math.max(...piece.cells.map(c => c.y));
 
-    // Check if piece fits within bounds
-    const pieceWidth = maxX - minX + 1;
-    const pieceHeight = maxY - minY + 1;
-
-    if (dropX < 0 || dropX + pieceWidth > GRID_SIZE || dropY < 0 || dropY + pieceHeight > GRID_SIZE) {
-      setDraggingPiece(null);
-      return;
+    // Check if ALL piece cells fit within bounds
+    for (const cell of piece.cells) {
+      const gridX = dropX + cell.x - minX;
+      const gridY = dropY + cell.y - minY;
+      if (gridX < 0 || gridX >= GRID_SIZE || gridY < 0 || gridY >= GRID_SIZE) {
+        setDraggingPiece(null);
+        return;
+      }
     }
 
     // Check for overlaps with other placed pieces
@@ -163,7 +162,8 @@ export function GeniusBox() {
     setHasStarted(false);
   };
 
-  const handlePiecePickup = (piece: PuzzlePiece) => {
+  const handlePiecePickup = useCallback((piece: PuzzlePiece) => {
+    // Set the dragging piece - this returns it to the tray for re-dragging
     setDraggingPiece(piece);
     if (placedPieces.has(piece.id)) {
       setPlacedPieces(prev => {
@@ -172,7 +172,7 @@ export function GeniusBox() {
         return newMap;
       });
     }
-  };
+  }, [placedPieces]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
