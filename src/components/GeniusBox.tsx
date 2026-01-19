@@ -6,7 +6,8 @@ import { Confetti } from './Confetti';
 import { CompletionModal } from './CompletionModal';
 import { ThemeToggle } from './ThemeToggle';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
-import { RotateCcw, HelpCircle } from 'lucide-react';
+import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime } from '@/lib/completionStorage';
+import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -32,15 +33,37 @@ export function GeniusBox() {
   const [finalTime, setFinalTime] = useState<number | undefined>();
   const [currentTime, setCurrentTime] = useState(0);
   const [hasStarted, setHasStarted] = useState(false);
+  const [alreadyCompleted, setAlreadyCompleted] = useState(false);
+  const [savedCompletionTime, setSavedCompletionTime] = useState<number | null>(null);
 
-  // Generate puzzle on mount
+  // Check if already completed and generate puzzle on mount
   useEffect(() => {
     const generatedPieces = generatePuzzle(seed);
     setPieces(generatedPieces);
+
+    // Check if user already completed today's puzzle
+    if (hasCompletedPuzzle(seed)) {
+      setAlreadyCompleted(true);
+      setIsComplete(true);
+      const savedTime = getCompletedTime(seed);
+      setSavedCompletionTime(savedTime);
+
+      // Place all pieces in their correct positions
+      const correctPlacements = new Map<number, { x: number; y: number }>();
+      generatedPieces.forEach(piece => {
+        const minX = Math.min(...piece.cells.map(c => c.x));
+        const minY = Math.min(...piece.cells.map(c => c.y));
+        correctPlacements.set(piece.id, { x: minX, y: minY });
+      });
+      setPlacedPieces(correctPlacements);
+    }
   }, [seed]);
 
   // Check for completion
   useEffect(() => {
+    // Skip if already marked as completed from localStorage
+    if (alreadyCompleted) return;
+
     if (pieces.length > 0 && placedPieces.size === pieces.length) {
       // Verify all cells are correctly filled
       const grid: boolean[][] = Array(GRID_SIZE)
@@ -68,11 +91,16 @@ export function GeniusBox() {
         setTimerRunning(false);
         setFinalTime(currentTime);
         setShowCompletionModal(true);
+        // Save completion to localStorage
+        markPuzzleCompleted(seed, currentTime);
       }
     }
-  }, [placedPieces, pieces, currentTime]);
+  }, [placedPieces, pieces, currentTime, alreadyCompleted, seed]);
 
   const handleDragStart = useCallback((e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => {
+    // Disable interactions if already completed
+    if (alreadyCompleted) return;
+
     setDraggingPiece(piece);
     
     // Track if dragging from board (don't remove yet, just track)
@@ -92,7 +120,7 @@ export function GeniusBox() {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', piece.id.toString());
     }
-  }, [hasStarted, placedPieces]);
+  }, [hasStarted, placedPieces, alreadyCompleted]);
 
   const handleDragEnd = useCallback(() => {
     // If drag ends without a successful drop, piece stays where it was
@@ -193,7 +221,7 @@ export function GeniusBox() {
       <CompletionModal
         isOpen={showCompletionModal}
         onOpenChange={setShowCompletionModal}
-        userTime={finalTime || 0}
+        userTime={savedCompletionTime ?? finalTime ?? 0}
         puzzleSeed={seed}
         piecesCount={pieces.length}
       />
@@ -214,16 +242,29 @@ export function GeniusBox() {
           isRunning={timerRunning} 
           onTimeUpdate={setCurrentTime}
           finalTime={finalTime}
+          savedTime={savedCompletionTime}
         />
         
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={handleReset}
-          title="Reset puzzle"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </Button>
+        {alreadyCompleted ? (
+          <Button
+            variant="outline"
+            onClick={() => setShowCompletionModal(true)}
+            className="gap-2"
+            title="View results"
+          >
+            <Trophy className="w-4 h-4" />
+            View Results
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handleReset}
+            title="Reset puzzle"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </Button>
+        )}
 
         <Dialog>
           <DialogTrigger asChild>
@@ -268,15 +309,17 @@ export function GeniusBox() {
           isComplete={isComplete}
         />
 
-        <PieceTray
-          pieces={pieces}
-          placedPieceIds={new Set(placedPieces.keys())}
-          cellSize={CELL_SIZE * 0.7}
-          draggingPiece={draggingPiece}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDropToTray={handleDropToTray}
-        />
+        {!alreadyCompleted && (
+          <PieceTray
+            pieces={pieces}
+            placedPieceIds={new Set(placedPieces.keys())}
+            cellSize={CELL_SIZE * 0.7}
+            draggingPiece={draggingPiece}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDropToTray={handleDropToTray}
+          />
+        )}
       </div>
 
       {/* Theme Toggle at Bottom */}
