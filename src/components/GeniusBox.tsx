@@ -252,7 +252,7 @@ export function GeniusBox() {
     // For touch events, check if we need to place or return to tray
     if (touchPosition && draggingPiece) {
       // Check if over board
-      const gridPos = boardRef.current?.getGridPosition(touchPosition.x, touchPosition.y);
+      const gridPos = boardRef.current?.getGridPosition(touchPosition.x, touchPosition.y, draggingPiece);
       if (gridPos) {
         // Try to place on board
         handleDropInternal(gridPos.x, gridPos.y);
@@ -294,7 +294,7 @@ export function GeniusBox() {
       // Use the latest touch position to determine drop target
       const currentTouchPos = touchPosition;
       if (currentTouchPos && draggingPiece) {
-        const gridPos = boardRef.current?.getGridPosition(currentTouchPos.x, currentTouchPos.y);
+        const gridPos = boardRef.current?.getGridPosition(currentTouchPos.x, currentTouchPos.y, draggingPiece);
         if (gridPos) {
           handleDropInternal(gridPos.x, gridPos.y);
         } else if (trayRef.current?.isPointInTray(currentTouchPos.x, currentTouchPos.y)) {

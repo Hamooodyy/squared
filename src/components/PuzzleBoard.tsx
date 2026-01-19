@@ -18,7 +18,7 @@ interface PuzzleBoardProps {
 
 export interface PuzzleBoardRef {
   getBoardRect: () => DOMRect | null;
-  getGridPosition: (clientX: number, clientY: number) => { x: number; y: number } | null;
+  getGridPosition: (clientX: number, clientY: number, piece?: PuzzlePiece | null) => { x: number; y: number } | null;
 }
 
 const pieceColors: Record<number, string> = {
@@ -63,11 +63,27 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
   const contentSize = gridSize * cellSize;
   const outerSize = contentSize + borderPx * 2;
 
-  const getGridXYFromClient = useCallback((clientX: number, clientY: number) => {
+  const getGridXYFromClient = useCallback((clientX: number, clientY: number, piece?: PuzzlePiece | null) => {
     if (!boardRef.current) return null;
     const rect = boardRef.current.getBoundingClientRect();
-    const localX = clientX - rect.left - borderPx;
-    const localY = clientY - rect.top - borderPx;
+    
+    // Calculate piece dimensions for center offset
+    let offsetX = 0;
+    let offsetY = 0;
+    if (piece) {
+      const minX = Math.min(...piece.cells.map(c => c.x));
+      const maxX = Math.max(...piece.cells.map(c => c.x));
+      const minY = Math.min(...piece.cells.map(c => c.y));
+      const maxY = Math.max(...piece.cells.map(c => c.y));
+      const pieceWidth = (maxX - minX + 1) * cellSize;
+      const pieceHeight = (maxY - minY + 1) * cellSize;
+      // Offset to place piece so cursor is at center
+      offsetX = pieceWidth / 2;
+      offsetY = pieceHeight / 2;
+    }
+    
+    const localX = clientX - rect.left - borderPx - offsetX + cellSize / 2;
+    const localY = clientY - rect.top - borderPx - offsetY + cellSize / 2;
 
     const x = Math.floor(localX / cellSize);
     const y = Math.floor(localY / cellSize);
@@ -77,8 +93,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
   }, [borderPx, cellSize, gridSize]);
 
   const getGridXY = useCallback((e: React.DragEvent) => {
-    return getGridXYFromClient(e.clientX, e.clientY);
-  }, [getGridXYFromClient]);
+    return getGridXYFromClient(e.clientX, e.clientY, draggingPiece);
+  }, [getGridXYFromClient, draggingPiece]);
 
   useImperativeHandle(ref, () => ({
     getBoardRect: () => boardRef.current?.getBoundingClientRect() ?? null,
@@ -123,8 +139,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardRef, PuzzleBoardProps>(({
   });
 
   // Calculate touch hover position
-  const touchHoverPosition = touchPosition && boardRef.current
-    ? getGridXYFromClient(touchPosition.x, touchPosition.y)
+  const touchHoverPosition = touchPosition && boardRef.current && draggingPiece
+    ? getGridXYFromClient(touchPosition.x, touchPosition.y, draggingPiece)
     : null;
 
   // Use touch position for hover if available, otherwise use mouse hover
