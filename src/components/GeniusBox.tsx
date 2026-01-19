@@ -38,6 +38,7 @@ export function GeniusBox() {
   const [hasStarted, setHasStarted] = useState(false);
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [savedCompletionTime, setSavedCompletionTime] = useState<number | null>(null);
+  const [returningToTrayIds, setReturningToTrayIds] = useState<Set<number>>(new Set());
   
   // Responsive cell size - larger on mobile for better touch targets
   const [isMobile, setIsMobile] = useState(false);
@@ -242,6 +243,9 @@ export function GeniusBox() {
   const handleDropToTrayInternal = useCallback(() => {
     if (!draggingPiece) return;
     
+    // Add to returning animation set
+    setReturningToTrayIds(prev => new Set(prev).add(draggingPiece.id));
+    
     // Remove the piece from placed pieces
     setPlacedPieces(prev => {
       const newMap = new Map(prev);
@@ -249,6 +253,14 @@ export function GeniusBox() {
       return newMap;
     });
   }, [draggingPiece]);
+
+  const handleReturnAnimationComplete = useCallback((pieceId: number) => {
+    setReturningToTrayIds(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(pieceId);
+      return newSet;
+    });
+  }, []);
 
   const handleDropToTray = useCallback(() => {
     handleDropToTrayInternal();
@@ -429,6 +441,8 @@ export function GeniusBox() {
             onDragEnd={handleDragEnd}
             onDropToTray={handleDropToTray}
             onTouchMove={handleTouchMove}
+            returningPieceIds={returningToTrayIds}
+            onReturnAnimationComplete={handleReturnAnimationComplete}
           />
         )}
       </div>

@@ -6,9 +6,11 @@ interface PuzzlePieceProps {
   cellSize: number;
   isPlaced: boolean;
   isDragging: boolean;
+  isReturning?: boolean;
   onDragStart: (e: React.DragEvent | React.TouchEvent, piece: PuzzlePieceType) => void;
   onDragEnd: () => void;
   onTouchMove?: (e: React.TouchEvent, piece: PuzzlePieceType) => void;
+  onReturnAnimationComplete?: (pieceId: number) => void;
 }
 
 const pieceColors: Record<number, string> = {
@@ -34,9 +36,11 @@ export function PuzzlePieceComponent({
   cellSize,
   isPlaced,
   isDragging,
+  isReturning = false,
   onDragStart,
   onDragEnd,
   onTouchMove,
+  onReturnAnimationComplete,
 }: PuzzlePieceProps) {
   // Calculate piece bounds
   const bounds = useMemo(() => {
@@ -91,6 +95,12 @@ export function PuzzlePieceComponent({
     onDragEnd();
   };
 
+  const handleAnimationEnd = () => {
+    if (isReturning && onReturnAnimationComplete) {
+      onReturnAnimationComplete(piece.id);
+    }
+  };
+
   return (
     <div
       draggable
@@ -99,10 +109,12 @@ export function PuzzlePieceComponent({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
+      onAnimationEnd={handleAnimationEnd}
       className={`
         relative cursor-grab active:cursor-grabbing
         transition-all duration-200 ease-out
         ${isDragging ? 'scale-110 z-50 opacity-30 animate-drag-glow' : 'hover:scale-105 active:scale-95 active:animate-touch-pulse'}
+        ${isReturning ? 'animate-tray-return' : ''}
       `}
       style={{
         width: bounds.width,
