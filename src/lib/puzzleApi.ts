@@ -33,11 +33,11 @@ export async function submitCompletion(puzzleSeed: string, completionTime: numbe
   }
 }
 
-export async function getPuzzleStats(puzzleSeed: number): Promise<PuzzleStats> {
+export async function getPuzzleStats(puzzleSeed: string): Promise<PuzzleStats> {
   const { data, error } = await supabase
     .from('puzzle_completions')
     .select('completion_time')
-    .eq('puzzle_seed', String(puzzleSeed));
+    .eq('puzzle_seed', puzzleSeed);
 
   if (error || !data || data.length === 0) {
     return {
@@ -47,7 +47,8 @@ export async function getPuzzleStats(puzzleSeed: number): Promise<PuzzleStats> {
     };
   }
 
-  const times = data.map(d => d.completion_time);
+  // Times are stored in milliseconds, convert to seconds for display
+  const times = data.map(d => Math.round(d.completion_time / 1000));
   const sum = times.reduce((a, b) => a + b, 0);
   const average = Math.round(sum / times.length);
   const fastest = Math.min(...times);

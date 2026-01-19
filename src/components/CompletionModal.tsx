@@ -44,12 +44,12 @@ export function CompletionModal({
       submitCompletion(puzzleSeedString, userTime * 1000).then((success) => {
         if (success) {
           setHasSubmitted(true);
-          // Fetch stats after submitting (using numeric seed for DB query)
-          getPuzzleStats(puzzleSeed).then(setStats);
+          // Fetch stats using the same string seed format as submission
+          getPuzzleStats(puzzleSeedString).then(setStats);
         }
       });
     }
-  }, [isOpen, hasSubmitted, puzzleSeed, puzzleSeedString, userTime]);
+  }, [isOpen, hasSubmitted, puzzleSeedString, userTime]);
 
   const isBestTime = stats?.fastestTime !== null && userTime <= stats?.fastestTime;
 
