@@ -164,6 +164,7 @@ export function GeniusBox() {
     setTouchPosition(null);
   }, [touchPosition, draggingPiece]);
 
+
   const handleDropInternal = useCallback((dropX: number, dropY: number) => {
     if (!draggingPiece) return false;
 
@@ -242,6 +243,44 @@ export function GeniusBox() {
     setDraggingPiece(null);
     setDraggingFromBoard(null);
   }, [handleDropToTrayInternal]);
+
+  // Document-level touch event listeners for mobile drag
+  useEffect(() => {
+    if (!draggingPiece) return;
+
+    const handleDocumentTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+      if (e.touches.length > 0) {
+        const touch = e.touches[0];
+        setTouchPosition({ x: touch.clientX, y: touch.clientY });
+      }
+    };
+
+    const handleDocumentTouchEnd = (e: TouchEvent) => {
+      e.preventDefault();
+      // Use the latest touch position to determine drop target
+      const currentTouchPos = touchPosition;
+      if (currentTouchPos && draggingPiece) {
+        const gridPos = boardRef.current?.getGridPosition(currentTouchPos.x, currentTouchPos.y);
+        if (gridPos) {
+          handleDropInternal(gridPos.x, gridPos.y);
+        } else if (trayRef.current?.isPointInTray(currentTouchPos.x, currentTouchPos.y)) {
+          handleDropToTrayInternal();
+        }
+      }
+      setDraggingPiece(null);
+      setDraggingFromBoard(null);
+      setTouchPosition(null);
+    };
+
+    document.addEventListener('touchmove', handleDocumentTouchMove, { passive: false });
+    document.addEventListener('touchend', handleDocumentTouchEnd, { passive: false });
+
+    return () => {
+      document.removeEventListener('touchmove', handleDocumentTouchMove);
+      document.removeEventListener('touchend', handleDocumentTouchEnd);
+    };
+  }, [draggingPiece, touchPosition, handleDropInternal, handleDropToTrayInternal]);
 
   const handleReset = () => {
     setPlacedPieces(new Map());
