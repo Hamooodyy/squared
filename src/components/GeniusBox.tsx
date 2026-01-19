@@ -158,26 +158,6 @@ export function GeniusBox() {
     }
   }, []);
 
-  const handleDragEnd = useCallback(() => {
-    // For touch events, check if we need to place or return to tray
-    if (touchPosition && draggingPiece) {
-      // Check if over board
-      const gridPos = boardRef.current?.getGridPosition(touchPosition.x, touchPosition.y);
-      if (gridPos) {
-        // Try to place on board
-        handleDropInternal(gridPos.x, gridPos.y);
-      } else {
-        // Dropped outside board - return to tray
-        handleDropToTrayInternal();
-      }
-    }
-    
-    setDraggingPiece(null);
-    setDraggingFromBoard(null);
-    setTouchPosition(null);
-  }, [touchPosition, draggingPiece]);
-
-
   const handleDropInternal = useCallback((dropX: number, dropY: number) => {
     if (!draggingPiece) return false;
 
@@ -268,6 +248,35 @@ export function GeniusBox() {
     setDraggingFromBoard(null);
   }, [handleDropToTrayInternal]);
 
+  const handleDragEnd = useCallback(() => {
+    // For touch events, check if we need to place or return to tray
+    if (touchPosition && draggingPiece) {
+      // Check if over board
+      const gridPos = boardRef.current?.getGridPosition(touchPosition.x, touchPosition.y);
+      if (gridPos) {
+        // Try to place on board
+        handleDropInternal(gridPos.x, gridPos.y);
+      } else {
+        // Dropped outside board - return to tray
+        handleDropToTrayInternal();
+      }
+    }
+    
+    setDraggingPiece(null);
+    setDraggingFromBoard(null);
+    setTouchPosition(null);
+  }, [touchPosition, draggingPiece, handleDropInternal, handleDropToTrayInternal]);
+
+  // Desktop drag end handler - called when dropped outside any valid target
+  const handleBoardDragEnd = useCallback(() => {
+    // If the drop wasn't handled (piece dropped outside board), return to tray
+    if (draggingPiece && draggingFromBoard) {
+      handleDropToTrayInternal();
+    }
+    setDraggingPiece(null);
+    setDraggingFromBoard(null);
+  }, [draggingPiece, draggingFromBoard, handleDropToTrayInternal]);
+
   // Document-level touch event listeners for mobile drag
   useEffect(() => {
     if (!draggingPiece) return;
@@ -307,13 +316,16 @@ export function GeniusBox() {
   }, [draggingPiece, touchPosition, handleDropInternal, handleDropToTrayInternal]);
 
   const handleReset = () => {
+    // Add all placed piece IDs to returning animation
+    const placedIds = Array.from(placedPieces.keys());
+    if (placedIds.length > 0) {
+      setReturningToTrayIds(new Set(placedIds));
+    }
+    
     setPlacedPieces(new Map());
     setIsComplete(false);
     setShowCompletionModal(false);
-    setTimerRunning(false);
-    setFinalTime(undefined);
-    setCurrentTime(0);
-    setHasStarted(false);
+    // Don't reset timer or hasStarted - timer keeps running until puzzle is solved
     setDraggingFromBoard(null);
     setTouchPosition(null);
   };
@@ -422,7 +434,7 @@ export function GeniusBox() {
           draggingFromBoardId={draggingFromBoard?.pieceId ?? null}
           onDrop={handleDrop}
           onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
+          onDragEnd={handleBoardDragEnd}
           onTouchMove={handleTouchMove}
           isComplete={isComplete}
           touchPosition={touchPosition}
