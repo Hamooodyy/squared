@@ -58,9 +58,9 @@ export const PieceTray = forwardRef<PieceTrayRef, PieceTrayProps>(({
   };
 
   return (
-    <div className="w-full" ref={trayRef}>
+    <div className="w-full max-w-[340px] md:max-w-none" ref={trayRef}>
       <div 
-        className="flex flex-wrap gap-4 justify-center items-center p-4 min-h-[120px] rounded-xl border border-border border-dashed transition-colors"
+        className="flex flex-wrap gap-3 md:gap-4 justify-center items-center p-3 md:p-4 min-h-[100px] md:min-h-[120px] rounded-xl border border-border border-dashed transition-colors"
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >

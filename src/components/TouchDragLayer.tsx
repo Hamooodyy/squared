@@ -48,23 +48,26 @@ export function TouchDragLayer({ piece, position, cellSize }: TouchDragLayerProp
 
   return (
     <div
-      className="fixed pointer-events-none z-[9999]"
+      className="fixed pointer-events-none z-[9999] animate-drag-glow"
       style={{
         left: position.x - bounds.width / 2,
         top: position.y - bounds.height / 2,
         width: bounds.width,
         height: bounds.height,
+        transform: 'scale(1.1)',
+        transition: 'transform 0.1s ease-out',
       }}
     >
       {piece.cells.map((cell, index) => (
         <div
           key={index}
-          className={`absolute rounded-sm ${colorClass} opacity-90`}
+          className={`absolute rounded-sm ${colorClass}`}
           style={{
             left: (cell.x - bounds.offsetX) * cellSize,
             top: (cell.y - bounds.offsetY) * cellSize,
             width: cellSize - 2,
             height: cellSize - 2,
+            boxShadow: '0 8px 24px -4px rgba(0,0,0,0.3)',
           }}
         />
       ))}

@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/dialog';
 
 const GRID_SIZE = 6;
-const CELL_SIZE = 48;
+const CELL_SIZE_MOBILE = 52;
+const CELL_SIZE_DESKTOP = 48;
 
 export function GeniusBox() {
   const [seed] = useState(getTodaySeed);
@@ -37,6 +38,18 @@ export function GeniusBox() {
   const [hasStarted, setHasStarted] = useState(false);
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [savedCompletionTime, setSavedCompletionTime] = useState<number | null>(null);
+  
+  // Responsive cell size - larger on mobile for better touch targets
+  const [isMobile, setIsMobile] = useState(false);
+  
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+  
+  const cellSize = isMobile ? CELL_SIZE_MOBILE : CELL_SIZE_DESKTOP;
   
   // Touch drag state
   const [touchPosition, setTouchPosition] = useState<{ x: number; y: number } | null>(null);
@@ -294,9 +307,9 @@ export function GeniusBox() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-start md:justify-center pt-16 md:pt-8 p-4 md:p-8">
+    <div className="min-h-screen flex flex-col items-center justify-start md:justify-center pt-12 md:pt-8 px-3 pb-4 md:p-8">
       {/* Theme Toggle at Top Right */}
-      <div className="fixed top-4 right-4 z-50">
+      <div className="fixed top-3 right-3 z-50">
         <ThemeToggle />
       </div>
 
@@ -306,7 +319,7 @@ export function GeniusBox() {
       <TouchDragLayer
         piece={draggingPiece}
         position={touchPosition}
-        cellSize={CELL_SIZE * 0.7}
+        cellSize={cellSize * 0.75}
       />
 
       {/* Completion Modal */}
@@ -320,17 +333,17 @@ export function GeniusBox() {
       />
 
       {/* Header */}
-      <header className="text-center mb-6 animate-fade-in">
-        <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground mb-2">
+      <header className="text-center mb-4 md:mb-6 animate-fade-in">
+        <h1 className="text-3xl md:text-5xl font-serif font-bold text-foreground mb-1">
           s<sup>2</sup>
         </h1>
-        <p className="text-muted-foreground text-sm md:text-base">
+        <p className="text-muted-foreground text-xs md:text-base">
           {getTodayDateString()}
         </p>
       </header>
 
       {/* Controls */}
-      <div className="flex items-center gap-4 mb-6 animate-fade-in">
+      <div className="flex items-center gap-3 md:gap-4 mb-4 md:mb-6 animate-fade-in">
         <Timer 
           isRunning={timerRunning} 
           onTimeUpdate={setCurrentTime}
@@ -342,11 +355,11 @@ export function GeniusBox() {
           <Button
             variant="outline"
             onClick={() => setShowCompletionModal(true)}
-            className="gap-2"
+            className="gap-2 h-10 md:h-9 px-3 md:px-4 text-sm"
             title="View results"
           >
             <Trophy className="w-4 h-4" />
-            View Results
+            <span className="hidden sm:inline">View</span> Results
           </Button>
         ) : (
           <Button
@@ -354,6 +367,7 @@ export function GeniusBox() {
             size="icon"
             onClick={handleReset}
             title="Reset puzzle"
+            className="h-10 w-10 md:h-9 md:w-9"
           >
             <RotateCcw className="w-4 h-4" />
           </Button>
@@ -361,7 +375,7 @@ export function GeniusBox() {
 
         <Dialog>
           <DialogTrigger asChild>
-            <Button variant="outline" size="icon" title="How to play">
+            <Button variant="outline" size="icon" title="How to play" className="h-10 w-10 md:h-9 md:w-9">
               <HelpCircle className="w-4 h-4" />
             </Button>
           </DialogTrigger>
@@ -385,11 +399,11 @@ export function GeniusBox() {
       </div>
 
       {/* Game Area */}
-      <div className="flex flex-col items-center gap-6 animate-scale-in">
+      <div className="flex flex-col items-center gap-4 md:gap-6 animate-scale-in">
         <PuzzleBoard
           ref={boardRef}
           gridSize={GRID_SIZE}
-          cellSize={CELL_SIZE}
+          cellSize={cellSize}
           placedPieces={placedPieces}
           pieces={pieces}
           draggingPiece={draggingPiece}
@@ -409,7 +423,7 @@ export function GeniusBox() {
             ref={trayRef}
             pieces={pieces}
             placedPieceIds={new Set(placedPieces.keys())}
-            cellSize={CELL_SIZE * 0.7}
+            cellSize={cellSize * 0.75}
             draggingPiece={draggingPiece}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
