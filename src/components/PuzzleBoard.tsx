@@ -6,6 +6,7 @@ interface PuzzleBoardProps {
   placedPieces: Map<number, { x: number; y: number }>;
   pieces: PuzzlePiece[];
   onDrop: (x: number, y: number) => void;
+  onPiecePickup: (piece: PuzzlePiece) => void;
   isComplete: boolean;
 }
 
@@ -28,6 +29,7 @@ export function PuzzleBoard({
   placedPieces,
   pieces,
   onDrop,
+  onPiecePickup,
   isComplete,
 }: PuzzleBoardProps) {
   const handleDragOver = (e: React.DragEvent) => {
@@ -44,8 +46,8 @@ export function PuzzleBoard({
 
   const boardSize = gridSize * cellSize;
 
-  // Build a grid showing placed pieces
-  const grid: (number | null)[][] = Array(gridSize)
+  // Build a grid showing placed pieces with piece reference
+  const grid: ({ color: number; pieceId: number } | null)[][] = Array(gridSize)
     .fill(null)
     .map(() => Array(gridSize).fill(null));
 
@@ -56,11 +58,21 @@ export function PuzzleBoard({
         const gridX = position.x + cell.x - Math.min(...piece.cells.map(c => c.x));
         const gridY = position.y + cell.y - Math.min(...piece.cells.map(c => c.y));
         if (gridX >= 0 && gridX < gridSize && gridY >= 0 && gridY < gridSize) {
-          grid[gridY][gridX] = piece.color;
+          grid[gridY][gridX] = { color: piece.color, pieceId: piece.id };
         }
       });
     }
   });
+
+  const handleCellClick = (x: number, y: number) => {
+    const cell = grid[y]?.[x];
+    if (cell) {
+      const piece = pieces.find(p => p.id === cell.pieceId);
+      if (piece) {
+        onPiecePickup(piece);
+      }
+    }
+  };
 
   return (
     <div
@@ -102,18 +114,24 @@ export function PuzzleBoard({
 
       {/* Placed pieces */}
       {grid.map((row, y) =>
-        row.map((color, x) => {
-          if (color === null) return null;
-          const colorClass = pieceColors[color] || 'bg-piece-1';
+        row.map((cell, x) => {
+          if (cell === null) return null;
+          const colorClass = pieceColors[cell.color] || 'bg-piece-1';
           return (
             <div
               key={`${x}-${y}`}
-              className={`absolute ${colorClass} rounded-sm transition-all duration-300`}
+              className={`absolute ${colorClass} rounded-sm transition-all duration-300 cursor-grab hover:brightness-110`}
               style={{
                 left: x * cellSize + 2,
                 top: y * cellSize + 2,
                 width: cellSize - 4,
                 height: cellSize - 4,
+              }}
+              onClick={() => handleCellClick(x, y)}
+              draggable
+              onDragStart={(e) => {
+                e.preventDefault();
+                handleCellClick(x, y);
               }}
             />
           );

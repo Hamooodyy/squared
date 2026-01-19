@@ -22,7 +22,7 @@ export function PieceTray({
 
   return (
     <div className="w-full">
-      <div className="flex flex-wrap gap-4 justify-center items-center p-4 min-h-[120px] bg-secondary/50 rounded-xl border border-border">
+      <div className="flex flex-wrap gap-4 justify-center items-center p-4 min-h-[120px] rounded-xl border border-border border-dashed">
         {unplacedPieces.length === 0 ? (
           <p className="text-muted-foreground text-sm">All pieces placed!</p>
         ) : (
