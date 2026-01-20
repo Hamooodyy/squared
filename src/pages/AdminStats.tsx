@@ -3,7 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Trophy, Clock, Target, TrendingUp } from 'lucide-react';
-import { generatePuzzleFromSeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
+import { generatePuzzleFromSeedString, getTodaySeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
+import { Calendar } from 'lucide-react';
 
 interface DailyStats {
   puzzle_seed: string;
@@ -27,7 +28,7 @@ const pieceColors = [
   'bg-indigo-500', 'bg-cyan-500'
 ];
 
-function PuzzleSolution({ seed }: { seed: string }) {
+function PuzzleSolution({ seed, size = 'small' }: { seed: string; size?: 'small' | 'large' }) {
   const pieces = useMemo(() => generatePuzzleFromSeedString(seed), [seed]);
   
   // Create 6x6 grid with piece colors
@@ -39,16 +40,58 @@ function PuzzleSolution({ seed }: { seed: string }) {
       }
     });
   });
+
+  const cellSize = size === 'large' ? 'w-6 h-6' : 'w-[7px] h-[7px]';
+  const containerSize = size === 'large' ? 'w-[156px] h-[156px]' : 'w-[48px] h-[48px]';
   
   return (
-    <div className="grid grid-cols-6 gap-px bg-border w-[48px] h-[48px]">
+    <div className={`grid grid-cols-6 gap-px bg-border ${containerSize}`}>
       {grid.flat().map((pieceIndex, i) => (
         <div
           key={i}
-          className={`w-[7px] h-[7px] ${pieceIndex >= 0 ? pieceColors[pieceIndex % 10] : 'bg-muted'}`}
+          className={`${cellSize} ${pieceIndex >= 0 ? pieceColors[pieceIndex % 10] : 'bg-muted'}`}
         />
       ))}
     </div>
+  );
+}
+
+// Today's puzzle preview component
+function TodaysPuzzle() {
+  const todaySeed = getTodaySeedString();
+  const today = new Date();
+  const dateStr = today.toLocaleDateString('en-US', { 
+    weekday: 'long', 
+    year: 'numeric', 
+    month: 'long', 
+    day: 'numeric' 
+  });
+
+  return (
+    <Card className="border-primary/50 bg-primary/5">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-lg font-semibold flex items-center gap-2">
+          <Calendar className="h-5 w-5 text-primary" />
+          Today's Puzzle
+        </CardTitle>
+        <span className="text-sm text-muted-foreground">{dateStr}</span>
+      </CardHeader>
+      <CardContent className="flex items-center gap-6">
+        <PuzzleSolution seed={todaySeed} size="large" />
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium">Seed:</span>{' '}
+            <code className="bg-muted px-1.5 py-0.5 rounded text-xs">{todaySeed}</code>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium">Pieces:</span> 10
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium">Grid:</span> 6×6 (36 cells)
+          </p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -152,6 +195,9 @@ export default function AdminStats() {
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <h1 className="text-3xl font-bold text-foreground">Puzzle Stats Dashboard</h1>
+
+        {/* Today's Puzzle Solution */}
+        <TodaysPuzzle />
 
         {/* Overall Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
