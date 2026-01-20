@@ -533,6 +533,17 @@ export function shufflePiecePositions(pieces: PuzzlePiece[], seed: number): { pi
   });
 }
 
+// Generate puzzle from a seed string (e.g., "2026-0-20")
+export function generatePuzzleFromSeedString(seedString: string): PuzzlePiece[] {
+  let hash = 0;
+  for (let i = 0; i < seedString.length; i++) {
+    const char = seedString.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return generatePuzzle(Math.abs(hash));
+}
+
 export function formatTime(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
