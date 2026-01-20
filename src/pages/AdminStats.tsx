@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Trophy, Clock, Target, TrendingUp } from 'lucide-react';
+import { generatePuzzleFromSeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
 
 interface DailyStats {
   puzzle_seed: string;
@@ -17,6 +18,38 @@ interface OverallStats {
   avgCompletionTime: number;
   fastestEver: number;
   uniquePuzzles: number;
+}
+
+// Mini puzzle solution display component
+const pieceColors = [
+  'bg-red-500', 'bg-blue-500', 'bg-green-500', 'bg-yellow-500', 
+  'bg-purple-500', 'bg-pink-500', 'bg-orange-500', 'bg-teal-500',
+  'bg-indigo-500', 'bg-cyan-500'
+];
+
+function PuzzleSolution({ seed }: { seed: string }) {
+  const pieces = useMemo(() => generatePuzzleFromSeedString(seed), [seed]);
+  
+  // Create 6x6 grid with piece colors
+  const grid: number[][] = Array(6).fill(null).map(() => Array(6).fill(-1));
+  pieces.forEach((piece, index) => {
+    piece.cells.forEach(cell => {
+      if (cell.x >= 0 && cell.x < 6 && cell.y >= 0 && cell.y < 6) {
+        grid[cell.y][cell.x] = index;
+      }
+    });
+  });
+  
+  return (
+    <div className="grid grid-cols-6 gap-px bg-border w-[48px] h-[48px]">
+      {grid.flat().map((pieceIndex, i) => (
+        <div
+          key={i}
+          className={`w-[7px] h-[7px] ${pieceIndex >= 0 ? pieceColors[pieceIndex % 10] : 'bg-muted'}`}
+        />
+      ))}
+    </div>
+  );
 }
 
 function formatTime(ms: number): string {
@@ -181,6 +214,7 @@ export default function AdminStats() {
                   <TableRow>
                     <TableHead>Date</TableHead>
                     <TableHead className="font-mono text-xs">Seed</TableHead>
+                    <TableHead>Solution</TableHead>
                     <TableHead className="text-right">Completions</TableHead>
                     <TableHead className="text-right">Avg Time</TableHead>
                     <TableHead className="text-right">Fastest Time</TableHead>
@@ -191,6 +225,9 @@ export default function AdminStats() {
                     <TableRow key={stat.puzzle_seed}>
                       <TableCell>{stat.date}</TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">{stat.puzzle_seed}</TableCell>
+                      <TableCell>
+                        <PuzzleSolution seed={stat.puzzle_seed} />
+                      </TableCell>
                       <TableCell className="text-right">{stat.completions}</TableCell>
                       <TableCell className="text-right">{formatTime(stat.avg_time)}</TableCell>
                       <TableCell className="text-right">{formatTime(stat.fastest_time)}</TableCell>
