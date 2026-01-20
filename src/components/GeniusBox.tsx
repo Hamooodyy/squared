@@ -164,8 +164,9 @@ export function GeniusBox() {
     }
   }, []);
 
-  const handleDropInternal = useCallback((dropX: number, dropY: number) => {
-    if (!draggingPiece) return false;
+  // Returns: 'success' | 'out-of-bounds' | 'overlap' | null
+  const handleDropInternal = useCallback((dropX: number, dropY: number): 'success' | 'out-of-bounds' | 'overlap' | null => {
+    if (!draggingPiece) return null;
 
     const piece = draggingPiece;
     const minX = Math.min(...piece.cells.map(c => c.x));
@@ -176,7 +177,7 @@ export function GeniusBox() {
       const gridX = dropX + cell.x - minX;
       const gridY = dropY + cell.y - minY;
       if (gridX < 0 || gridX >= GRID_SIZE || gridY < 0 || gridY >= GRID_SIZE) {
-        return false;
+        return 'out-of-bounds';
       }
     }
 
@@ -207,7 +208,7 @@ export function GeniusBox() {
       const gridX = dropX + cell.x - minX;
       const gridY = dropY + cell.y - minY;
       if (newGrid[gridY][gridX]) {
-        return false;
+        return 'overlap';
       }
     }
 
@@ -217,14 +218,18 @@ export function GeniusBox() {
       newMap.set(piece.id, { x: dropX, y: dropY });
       return newMap;
     });
-    return true;
+    return 'success';
   }, [draggingPiece, pieces, placedPieces]);
 
   const handleDrop = useCallback((dropX: number, dropY: number) => {
-    handleDropInternal(dropX, dropY);
+    const result = handleDropInternal(dropX, dropY);
+    // On desktop, out-of-bounds returns to tray; overlap also returns to tray
+    if (result !== 'success' && draggingFromBoard) {
+      handleDropToTrayInternal();
+    }
     setDraggingPiece(null);
     setDraggingFromBoard(null);
-  }, [handleDropInternal]);
+  }, [handleDropInternal, draggingFromBoard]);
 
   const handleDropToTrayInternal = useCallback(() => {
     if (!draggingPiece) return;
@@ -305,10 +310,19 @@ export function GeniusBox() {
       if (currentTouchPos && currentDraggingPiece) {
         const gridPos = boardRef.current?.getGridPosition(currentTouchPos.x, currentTouchPos.y, currentDraggingPiece);
         if (gridPos) {
-          const success = handleDropInternal(gridPos.x, gridPos.y);
-          if (!success && currentDraggingFromBoard) {
-            // Failed drop - return piece to tray
-            handleDropToTrayInternal();
+          const result = handleDropInternal(gridPos.x, gridPos.y);
+          if (result !== 'success' && currentDraggingFromBoard) {
+            if (result === 'overlap') {
+              // Overlap - restore to original position on board
+              setPlacedPieces(prev => {
+                const newMap = new Map(prev);
+                newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
+                return newMap;
+              });
+            } else {
+              // Out-of-bounds - return piece to tray
+              handleDropToTrayInternal();
+            }
           }
         } else if (trayRef.current?.isPointInTray(currentTouchPos.x, currentTouchPos.y)) {
           handleDropToTrayInternal();
