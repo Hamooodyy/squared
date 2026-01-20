@@ -8,7 +8,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { NextPuzzleCountdown } from './NextPuzzleCountdown';
 import { TouchDragLayer } from './TouchDragLayer';
 import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
-import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime } from '@/lib/completionStorage';
+import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime, getTimerState, saveTimerState } from '@/lib/completionStorage';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -85,6 +85,14 @@ export function GeniusBox() {
         correctPlacements.set(piece.id, { x: minX, y: minY });
       });
       setPlacedPieces(correctPlacements);
+    } else {
+      // Restore timer state if user was in the middle of a puzzle
+      const timerState = getTimerState(seed);
+      if (timerState && timerState.hasStarted) {
+        setHasStarted(true);
+        setTimerRunning(true);
+        setCurrentTime(timerState.elapsedSeconds);
+      }
     }
   }, [seed]);
 
@@ -431,6 +439,8 @@ export function GeniusBox() {
           onTimeUpdate={setCurrentTime}
           finalTime={finalTime}
           savedTime={savedCompletionTime}
+          initialTime={currentTime}
+          onPersist={(time) => saveTimerState(seed, time)}
         />
         
         {isComplete ? (
