@@ -2,9 +2,14 @@ import { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Trophy, Clock, Target, TrendingUp } from 'lucide-react';
+import { Trophy, Clock, Target, TrendingUp, Lock } from 'lucide-react';
 import { generatePuzzleFromSeedString, getTodaySeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
 import { Calendar } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+
+// Admin password - change this to your desired password
+const ADMIN_PASSWORD = 'squared2026';
 
 interface DailyStats {
   puzzle_seed: string;
@@ -106,9 +111,25 @@ function formatTime(ms: number): string {
 }
 
 export default function AdminStats() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return sessionStorage.getItem('adminAuth') === 'true';
+  });
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
   const [dailyStats, setDailyStats] = useState<DailyStats[]>([]);
   const [overallStats, setOverallStats] = useState<OverallStats | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password === ADMIN_PASSWORD) {
+      setIsAuthenticated(true);
+      sessionStorage.setItem('adminAuth', 'true');
+      setAuthError('');
+    } else {
+      setAuthError('Incorrect password');
+    }
+  };
 
   useEffect(() => {
     async function fetchStats() {
@@ -182,6 +203,39 @@ export default function AdminStats() {
 
     fetchStats();
   }, []);
+
+  // Password gate - show login form if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Lock className="h-5 w-5" />
+              Admin Access
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <Input
+                type="password"
+                placeholder="Enter admin password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoFocus
+              />
+              {authError && (
+                <p className="text-sm text-destructive">{authError}</p>
+              )}
+              <Button type="submit" className="w-full">
+                Access Dashboard
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
