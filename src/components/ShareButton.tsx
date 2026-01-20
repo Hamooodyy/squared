@@ -21,7 +21,10 @@ export function ShareButton({ time }: ShareButtonProps) {
 
 Can you beat my time? Play at https://squared.lovable.app`;
 
-    if (navigator.share) {
+    // Only use native share on mobile devices to avoid Windows taskbar popup
+    const isMobile = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    
+    if (isMobile && navigator.share) {
       try {
         await navigator.share({
           title: 's²',
@@ -32,6 +35,7 @@ Can you beat my time? Play at https://squared.lovable.app`;
         copyToClipboard(shareText);
       }
     } else {
+      // On desktop, always copy to clipboard directly
       copyToClipboard(shareText);
     }
   };
