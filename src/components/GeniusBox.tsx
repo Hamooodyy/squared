@@ -307,12 +307,8 @@ export function GeniusBox() {
         if (gridPos) {
           const success = handleDropInternal(gridPos.x, gridPos.y);
           if (!success && currentDraggingFromBoard) {
-            // Failed drop - restore to original position
-            setPlacedPieces(prev => {
-              const newMap = new Map(prev);
-              newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
-              return newMap;
-            });
+            // Failed drop - return piece to tray
+            handleDropToTrayInternal();
           }
         } else if (trayRef.current?.isPointInTray(currentTouchPos.x, currentTouchPos.y)) {
           handleDropToTrayInternal();
