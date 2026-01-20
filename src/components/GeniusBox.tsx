@@ -317,12 +317,8 @@ export function GeniusBox() {
         } else if (trayRef.current?.isPointInTray(currentTouchPos.x, currentTouchPos.y)) {
           handleDropToTrayInternal();
         } else if (currentDraggingFromBoard) {
-          // Dropped outside valid area - restore original position
-          setPlacedPieces(prev => {
-            const newMap = new Map(prev);
-            newMap.set(currentDraggingFromBoard.pieceId, currentDraggingFromBoard.position);
-            return newMap;
-          });
+          // Dropped outside valid area - return piece to tray
+          handleDropToTrayInternal();
         }
       } else if (currentDraggingFromBoard) {
         // No touch position but we were dragging from board - restore
