@@ -1,4 +1,7 @@
 project_id = "ieflbcnqereeakisbvvp"
 
+[functions.regenerate-puzzle]
+verify_jwt = false
+
 [functions.submit-completion]
 verify_jwt = false

@@ -1,13 +1,14 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Trophy, Clock, Target, TrendingUp, Lock } from 'lucide-react';
+import { Trophy, Clock, Target, TrendingUp, Lock, RefreshCw } from 'lucide-react';
 import { generatePuzzleFromSeedString, getTodaySeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
 import { Calendar } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-
+import { toast } from 'sonner';
+import { clearSeedOverrideCache } from '@/lib/seedOverride';
 // Admin password - change this to your desired password
 const ADMIN_PASSWORD = 'squared2026';
 
@@ -61,9 +62,12 @@ function PuzzleSolution({ seed, size = 'small' }: { seed: string; size?: 'small'
   );
 }
 
-// Today's puzzle preview component
-function TodaysPuzzle() {
-  const todaySeed = getTodaySeedString();
+// Today's puzzle preview component with regenerate button
+function TodaysPuzzle({ onRegenerate }: { onRegenerate: () => void }) {
+  const [todaySeed, setTodaySeed] = useState(getTodaySeedString());
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [currentSeed, setCurrentSeed] = useState<string | null>(null);
+  
   const today = new Date();
   const dateStr = today.toLocaleDateString('en-US', { 
     weekday: 'long', 
@@ -72,6 +76,57 @@ function TodaysPuzzle() {
     day: 'numeric' 
   });
 
+  // Fetch current seed override
+  useEffect(() => {
+    async function fetchOverride() {
+      const { data } = await supabase
+        .from('puzzle_seed_overrides')
+        .select('custom_seed')
+        .eq('date_string', getTodaySeedString())
+        .maybeSingle();
+      
+      if (data) {
+        setCurrentSeed(data.custom_seed);
+        setTodaySeed(data.custom_seed);
+      }
+    }
+    fetchOverride();
+  }, []);
+
+  const handleRegenerate = async () => {
+    setIsRegenerating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('regenerate-puzzle', {
+        body: {
+          password: ADMIN_PASSWORD,
+          date_string: getTodaySeedString(),
+        },
+      });
+
+      if (error) {
+        toast.error('Failed to regenerate puzzle');
+        console.error(error);
+        return;
+      }
+
+      if (data?.error) {
+        toast.error(data.error);
+        return;
+      }
+
+      toast.success('Puzzle regenerated! Users will see the new puzzle on refresh.');
+      setTodaySeed(data.new_seed);
+      setCurrentSeed(data.new_seed);
+      clearSeedOverrideCache();
+      onRegenerate();
+    } catch (err) {
+      toast.error('Failed to regenerate puzzle');
+      console.error(err);
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
   return (
     <Card className="border-primary/50 bg-primary/5">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -79,15 +134,33 @@ function TodaysPuzzle() {
           <Calendar className="h-5 w-5 text-primary" />
           Today's Puzzle
         </CardTitle>
-        <span className="text-sm text-muted-foreground">{dateStr}</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted-foreground">{dateStr}</span>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handleRegenerate}
+            disabled={isRegenerating}
+            className="gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${isRegenerating ? 'animate-spin' : ''}`} />
+            {isRegenerating ? 'Regenerating...' : 'Regenerate Puzzle'}
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="flex items-center gap-6">
         <PuzzleSolution seed={todaySeed} size="large" />
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            <span className="font-medium">Seed:</span>{' '}
-            <code className="bg-muted px-1.5 py-0.5 rounded text-xs">{todaySeed}</code>
+            <span className="font-medium">Date Seed:</span>{' '}
+            <code className="bg-muted px-1.5 py-0.5 rounded text-xs">{getTodaySeedString()}</code>
           </p>
+          {currentSeed && (
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-orange-600">Override:</span>{' '}
+              <code className="bg-orange-100 dark:bg-orange-900/30 px-1.5 py-0.5 rounded text-xs">{currentSeed}</code>
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             <span className="font-medium">Pieces:</span> 10
           </p>
@@ -251,7 +324,11 @@ export default function AdminStats() {
         <h1 className="text-3xl font-bold text-foreground">Puzzle Stats Dashboard</h1>
 
         {/* Today's Puzzle Solution */}
-        <TodaysPuzzle />
+        <TodaysPuzzle onRegenerate={() => {
+          // Force a re-render by triggering stats refresh
+          setLoading(true);
+          setTimeout(() => setLoading(false), 100);
+        }} />
 
         {/* Overall Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

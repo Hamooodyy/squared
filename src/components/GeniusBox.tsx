@@ -7,8 +7,9 @@ import { CompletionModal } from './CompletionModal';
 import { ThemeToggle } from './ThemeToggle';
 import { NextPuzzleCountdown } from './NextPuzzleCountdown';
 import { TouchDragLayer } from './TouchDragLayer';
-import { generatePuzzle, getTodaySeed, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
+import { generatePuzzle, generatePuzzleFromSeedString, getTodaySeed, getTodaySeedString, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime, getTimerState, saveTimerState } from '@/lib/completionStorage';
+import { getSeedOverride } from '@/lib/seedOverride';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,8 +26,10 @@ const CELL_SIZE_MOBILE = 52;
 const CELL_SIZE_DESKTOP = 48;
 
 export function GeniusBox() {
-  const [seed] = useState(getTodaySeed);
+  const [seed, setSeed] = useState(getTodaySeed);
+  const [seedString, setSeedString] = useState(getTodaySeedString);
   const [pieces, setPieces] = useState<PuzzlePiece[]>([]);
+  const [seedLoaded, setSeedLoaded] = useState(false);
   const [placedPieces, setPlacedPieces] = useState<Map<number, { x: number; y: number }>>(new Map());
   const [draggingPiece, setDraggingPiece] = useState<PuzzlePiece | null>(null);
   const [draggingFromBoard, setDraggingFromBoard] = useState<{ pieceId: number; position: { x: number; y: number } } | null>(null);
@@ -65,36 +68,68 @@ export function GeniusBox() {
   const boardRef = useRef<PuzzleBoardRef>(null);
   const trayRef = useRef<PieceTrayRef>(null);
 
-  // Check if already completed and generate puzzle on mount
+  // Check for seed override and generate puzzle on mount
   useEffect(() => {
-    const generatedPieces = generatePuzzle(seed);
-    setPieces(generatedPieces);
-
-    // Check if user already completed today's puzzle
-    if (hasCompletedPuzzle(seed)) {
-      setAlreadyCompleted(true);
-      setIsComplete(true);
-      const savedTime = getCompletedTime(seed);
-      setSavedCompletionTime(savedTime);
-
-      // Place all pieces in their correct positions
-      const correctPlacements = new Map<number, { x: number; y: number }>();
-      generatedPieces.forEach(piece => {
-        const minX = Math.min(...piece.cells.map(c => c.x));
-        const minY = Math.min(...piece.cells.map(c => c.y));
-        correctPlacements.set(piece.id, { x: minX, y: minY });
-      });
-      setPlacedPieces(correctPlacements);
-    } else {
-      // Restore timer state if user was in the middle of a puzzle
-      const timerState = getTimerState(seed);
-      if (timerState && timerState.hasStarted) {
-        setHasStarted(true);
-        setTimerRunning(true);
-        setCurrentTime(timerState.elapsedSeconds);
+    async function initializePuzzle() {
+      const todayDateString = getTodaySeedString();
+      
+      // Check for admin seed override
+      const override = await getSeedOverride(todayDateString);
+      
+      let effectiveSeed = getTodaySeed();
+      let effectiveSeedString = todayDateString;
+      
+      if (override) {
+        // Use override seed string for puzzle generation
+        effectiveSeedString = override;
+        // Hash the override string for numeric seed
+        let hash = 0;
+        for (let i = 0; i < override.length; i++) {
+          const char = override.charCodeAt(i);
+          hash = ((hash << 5) - hash) + char;
+          hash = hash & hash;
+        }
+        effectiveSeed = Math.abs(hash);
       }
+      
+      setSeed(effectiveSeed);
+      setSeedString(effectiveSeedString);
+      
+      const generatedPieces = override 
+        ? generatePuzzleFromSeedString(override)
+        : generatePuzzle(effectiveSeed);
+      setPieces(generatedPieces);
+
+      // Check if user already completed today's puzzle (using effective seed)
+      if (hasCompletedPuzzle(effectiveSeed)) {
+        setAlreadyCompleted(true);
+        setIsComplete(true);
+        const savedTime = getCompletedTime(effectiveSeed);
+        setSavedCompletionTime(savedTime);
+
+        // Place all pieces in their correct positions
+        const correctPlacements = new Map<number, { x: number; y: number }>();
+        generatedPieces.forEach(piece => {
+          const minX = Math.min(...piece.cells.map(c => c.x));
+          const minY = Math.min(...piece.cells.map(c => c.y));
+          correctPlacements.set(piece.id, { x: minX, y: minY });
+        });
+        setPlacedPieces(correctPlacements);
+      } else {
+        // Restore timer state if user was in the middle of a puzzle
+        const timerState = getTimerState(effectiveSeed);
+        if (timerState && timerState.hasStarted) {
+          setHasStarted(true);
+          setTimerRunning(true);
+          setCurrentTime(timerState.elapsedSeconds);
+        }
+      }
+      
+      setSeedLoaded(true);
     }
-  }, [seed]);
+    
+    initializePuzzle();
+  }, []);
 
   // Check for completion
   useEffect(() => {
