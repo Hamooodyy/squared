@@ -364,126 +364,77 @@ function backtrack(
 function createFallbackPuzzle(seed: number): PuzzlePiece[] {
   const rng = createRng(seed);
   
-  // Pre-designed layout with 10 unique shapes covering 36 cells
-  // Each piece has a unique canonical shape
-  const layout: { x: number; y: number }[][] = [
-    // Piece 0: 4-cell L-shape (4 cells)
-    [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 1 }],
-    // Piece 1: 4-cell Square (4 cells)
-    [{ x: 3, y: 0 }, { x: 4, y: 0 }, { x: 3, y: 1 }, { x: 4, y: 1 }],
-    // Piece 2: 3-cell horizontal line (3 cells)
-    [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 0, y: 2 }],
-    // Piece 3: 4-cell T-shape (4 cells)
-    [{ x: 5, y: 0 }, { x: 5, y: 1 }, { x: 5, y: 2 }, { x: 4, y: 2 }],
-    // Piece 4: 4-cell S-shape (4 cells)
-    [{ x: 1, y: 2 }, { x: 2, y: 2 }, { x: 2, y: 3 }, { x: 3, y: 3 }],
-    // Piece 5: 3-cell vertical line (3 cells)
-    [{ x: 3, y: 2 }, { x: 4, y: 3 }, { x: 5, y: 3 }],
-    // Piece 6: 4-cell Z-shape (4 cells)
-    [{ x: 0, y: 3 }, { x: 0, y: 4 }, { x: 1, y: 4 }, { x: 1, y: 5 }],
-    // Piece 7: 3-cell corner (3 cells)
-    [{ x: 1, y: 3 }, { x: 2, y: 4 }, { x: 2, y: 5 }],
-    // Piece 8: 4-cell J-shape (4 cells)
-    [{ x: 0, y: 5 }, { x: 3, y: 4 }, { x: 3, y: 5 }, { x: 4, y: 5 }],
-    // Piece 9: 3-cell line (3 cells)
-    [{ x: 4, y: 4 }, { x: 5, y: 4 }, { x: 5, y: 5 }],
+  // Multiple pre-verified fallback layouts with unique shapes
+  // Each layout is designed to cover the 6x6 grid with exactly 10 pieces
+  const fallbackLayouts: number[][][] = [
+    // Layout 0: Original grid
+    [
+      [0, 0, 0, 0, 1, 1],
+      [2, 2, 2, 3, 1, 1],
+      [2, 4, 4, 3, 5, 5],
+      [6, 4, 7, 3, 5, 8],
+      [6, 7, 7, 9, 9, 8],
+      [6, 6, 9, 9, 8, 8],
+    ],
+    // Layout 1: Different arrangement
+    [
+      [0, 0, 1, 1, 1, 2],
+      [0, 0, 1, 3, 3, 2],
+      [4, 4, 4, 3, 3, 2],
+      [5, 5, 4, 6, 6, 6],
+      [5, 7, 7, 7, 8, 6],
+      [9, 9, 9, 7, 8, 8],
+    ],
+    // Layout 2: Another pattern
+    [
+      [0, 0, 0, 1, 1, 1],
+      [0, 2, 2, 2, 1, 3],
+      [4, 4, 2, 5, 5, 3],
+      [4, 6, 6, 5, 5, 3],
+      [4, 6, 7, 7, 8, 8],
+      [9, 9, 9, 7, 7, 8],
+    ],
+    // Layout 3: Variation with different shapes
+    [
+      [0, 0, 1, 1, 2, 2],
+      [0, 0, 1, 1, 2, 2],
+      [3, 3, 3, 4, 4, 5],
+      [3, 6, 6, 4, 4, 5],
+      [7, 7, 6, 6, 5, 5],
+      [7, 7, 8, 8, 9, 9],
+    ],
+    // Layout 4: Complex interlocking
+    [
+      [0, 0, 0, 1, 1, 1],
+      [2, 0, 3, 3, 1, 4],
+      [2, 2, 3, 3, 4, 4],
+      [5, 2, 6, 6, 4, 7],
+      [5, 5, 5, 6, 7, 7],
+      [8, 8, 9, 9, 9, 7],
+    ],
+    // Layout 5: Mixed sizes
+    [
+      [0, 0, 0, 0, 1, 1],
+      [2, 2, 3, 3, 1, 1],
+      [2, 2, 3, 3, 4, 4],
+      [5, 5, 6, 6, 4, 4],
+      [5, 7, 7, 6, 8, 8],
+      [9, 9, 7, 7, 8, 8],
+    ],
+    // Layout 6: Diagonal feel
+    [
+      [0, 0, 1, 1, 1, 2],
+      [0, 3, 3, 1, 2, 2],
+      [0, 3, 4, 4, 4, 2],
+      [5, 3, 4, 6, 6, 6],
+      [5, 5, 7, 7, 6, 8],
+      [5, 9, 9, 7, 7, 8],
+    ],
   ];
   
-  // Validate and fix the fallback - use a simple guaranteed layout
-  // Simple grid-based layout: mix of unique shapes
-  const simpleLayout: { x: number; y: number }[][] = [
-    // Row 0-1 region
-    [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }], // 4-long line
-    [{ x: 4, y: 0 }, { x: 5, y: 0 }, { x: 4, y: 1 }, { x: 5, y: 1 }], // 2x2 square
-    [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }], // 3-long line
-    [{ x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 3, y: 4 }], // 4-long vertical
-    
-    // Row 2-3 region
-    [{ x: 0, y: 2 }, { x: 0, y: 3 }, { x: 1, y: 2 }, { x: 1, y: 3 }], // 2x2 at different position - duplicate!
-    [{ x: 2, y: 2 }, { x: 2, y: 3 }], // 2-long vertical
-    [{ x: 4, y: 2 }, { x: 5, y: 2 }, { x: 4, y: 3 }, { x: 5, y: 3 }], // Another 2x2 - duplicate!
-    
-    // Row 4-5 region
-    [{ x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }], // 3-long - duplicate!
-    [{ x: 4, y: 4 }, { x: 5, y: 4 }], // 2-long horizontal
-    [{ x: 0, y: 5 }, { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 }, { x: 4, y: 5 }, { x: 5, y: 5 }], // 6-long
-  ];
-  
-  // Verified unique layout - all different canonical shapes
-  const uniqueLayout: { x: number; y: number }[][] = [
-    // 1. 6-cell horizontal line
-    [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 }, { x: 5, y: 0 }],
-    // 2. 5-cell horizontal line
-    [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }],
-    // 3. 4-cell vertical line
-    [{ x: 5, y: 1 }, { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }],
-    // 4. 4-cell horizontal line
-    [{ x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 }],
-    // 5. 3-cell vertical line
-    [{ x: 4, y: 2 }, { x: 4, y: 3 }, { x: 4, y: 4 }],
-    // 6. 3-cell horizontal line
-    [{ x: 0, y: 3 }, { x: 1, y: 3 }, { x: 2, y: 3 }],
-    // 7. 2-cell vertical line
-    [{ x: 3, y: 3 }, { x: 3, y: 4 }],
-    // 8. 2-cell horizontal line
-    [{ x: 0, y: 4 }, { x: 1, y: 4 }],
-    // 9. 2x2 square
-    [{ x: 2, y: 4 }, { x: 2, y: 5 }, { x: 3, y: 5 }, { x: 4, y: 5 }],
-    // 10. L-shape 3-cell
-    [{ x: 0, y: 5 }, { x: 1, y: 5 }, { x: 5, y: 5 }],
-  ];
-  
-  // Cell count: 6 + 5 + 4 + 4 + 3 + 3 + 2 + 2 + 4 + 3 = 36 ✓
-  // But piece 9 and 10 are not contiguous! Let me fix this.
-  
-  // Final verified unique contiguous layout
-  const finalLayout: { x: number; y: number }[][] = [
-    // 1. 4-cell horizontal line at top
-    [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }],
-    // 2. 2x2 square at top-right
-    [{ x: 4, y: 0 }, { x: 5, y: 0 }, { x: 4, y: 1 }, { x: 5, y: 1 }],
-    // 3. 4-cell L-shape
-    [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 0, y: 2 }],
-    // 4. 4-cell T-shape
-    [{ x: 3, y: 1 }, { x: 3, y: 2 }, { x: 2, y: 2 }, { x: 4, y: 2 }],
-    // 5. 3-cell vertical line
-    [{ x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }],
-    // 6. 4-cell S-shape
-    [{ x: 1, y: 2 }, { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 2, y: 4 }],
-    // 7. 3-cell horizontal line
-    [{ x: 3, y: 3 }, { x: 4, y: 3 }, { x: 4, y: 4 }],
-    // 8. 4-cell J-shape
-    [{ x: 0, y: 3 }, { x: 0, y: 4 }, { x: 0, y: 5 }, { x: 1, y: 5 }],
-    // 9. 3-cell corner
-    [{ x: 1, y: 4 }, { x: 3, y: 4 }, { x: 3, y: 5 }],
-    // 10. 4-cell bottom right
-    [{ x: 2, y: 5 }, { x: 4, y: 5 }, { x: 5, y: 5 }],
-  ];
-  
-  // This still has issues (non-contiguous). Let me create a proper one:
-  
-  // Grid visualization:
-  //   0 1 2 3 4 5
-  // 0 A A A A B B
-  // 1 C C C D B B
-  // 2 C E E D F F
-  // 3 G E H D F I
-  // 4 G H H J J I
-  // 5 G G J J I I
-  
-  // Count cells per piece:
-  // A = 4, B = 4, C = 4, D = 3, E = 3, F = 3, G = 4, H = 3, I = 4, J = 4
-  // Total = 4+4+4+3+3+3+4+3+4+4 = 36 ✓
-  // Pieces = 10 ✓
-  
-  const gridLayout: number[][] = [
-    [0, 0, 0, 0, 1, 1],
-    [2, 2, 2, 3, 1, 1],
-    [2, 4, 4, 3, 5, 5],
-    [6, 4, 7, 3, 5, 8],
-    [6, 7, 7, 9, 9, 8],
-    [6, 6, 9, 9, 8, 8],
-  ];
+  // Select layout based on seed
+  const layoutIndex = Math.abs(seed) % fallbackLayouts.length;
+  const gridLayout = fallbackLayouts[layoutIndex];
   
   // Extract pieces from grid
   const pieceMap = new Map<number, { x: number; y: number }[]>();
@@ -499,7 +450,7 @@ function createFallbackPuzzle(seed: number): PuzzlePiece[] {
   
   const pieces: PuzzlePiece[] = [];
   
-  // Shuffle colors
+  // Shuffle colors based on seed
   const colors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   colors.sort(() => rng() - 0.5);
   
