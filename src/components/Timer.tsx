@@ -12,72 +12,72 @@ interface TimerProps {
 }
 
 export function Timer({ isRunning, onTimeUpdate, finalTime, savedTime, initialTime = 0, onPersist }: TimerProps) {
-  const [displaySeconds, setDisplaySeconds] = useState(initialTime);
-  const startTimeRef = useRef<number | null>(null);
-  const baseTimeRef = useRef(initialTime); // Time accumulated before current run
+  // Store the start timestamp and base time in refs to avoid re-render dependencies
+  const startTimestampRef = useRef<number | null>(null);
+  const baseTimeRef = useRef(initialTime);
   const lastPersistedRef = useRef(initialTime);
-  const animationFrameRef = useRef<number | null>(null);
+  const [displaySeconds, setDisplaySeconds] = useState(initialTime);
+  
+  // Track if we've initialized from initialTime
+  const initializedRef = useRef(false);
 
-  // Update base time when initialTime changes (e.g., restored from storage)
+  // Initialize base time from initialTime prop (only once)
   useEffect(() => {
-    if (initialTime > 0 && baseTimeRef.current === 0) {
+    if (initialTime > 0 && !initializedRef.current) {
       baseTimeRef.current = initialTime;
       setDisplaySeconds(initialTime);
-      onTimeUpdate(initialTime);
+      initializedRef.current = true;
     }
-  }, [initialTime, onTimeUpdate]);
+  }, [initialTime]);
 
-  // Calculate current elapsed time
+  // Calculate current elapsed time based on timestamps
   const getCurrentTime = useCallback(() => {
-    if (!startTimeRef.current) return baseTimeRef.current;
-    const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
-    return baseTimeRef.current + elapsed;
+    if (!startTimestampRef.current) return baseTimeRef.current;
+    const elapsedMs = Date.now() - startTimestampRef.current;
+    return baseTimeRef.current + Math.floor(elapsedMs / 1000);
   }, []);
 
-  // Use requestAnimationFrame for smooth, accurate timing
+  // Handle start/stop
   useEffect(() => {
-    if (!isRunning) {
-      // When stopping, save the accumulated time
-      if (startTimeRef.current) {
+    if (isRunning) {
+      // Start the timer if not already started
+      if (!startTimestampRef.current) {
+        startTimestampRef.current = Date.now();
+      }
+    } else {
+      // Stop the timer - save accumulated time
+      if (startTimestampRef.current) {
         baseTimeRef.current = getCurrentTime();
-        startTimeRef.current = null;
+        startTimestampRef.current = null;
       }
-      return;
     }
+  }, [isRunning, getCurrentTime]);
 
-    // Start tracking
-    if (!startTimeRef.current) {
-      startTimeRef.current = Date.now();
-    }
+  // Use a Web Worker-style approach with setInterval that only reads timestamps
+  // This interval just triggers re-renders, the actual time comes from Date.now()
+  useEffect(() => {
+    if (!isRunning) return;
 
-    let lastSecond = getCurrentTime();
-
-    const tick = () => {
+    const updateDisplay = () => {
       const currentTime = getCurrentTime();
-      
-      // Only update state when the second changes
-      if (currentTime !== lastSecond) {
-        lastSecond = currentTime;
-        setDisplaySeconds(currentTime);
-        onTimeUpdate(currentTime);
+      setDisplaySeconds(currentTime);
+      onTimeUpdate(currentTime);
 
-        // Persist every 5 seconds
-        if (onPersist && currentTime - lastPersistedRef.current >= 5) {
-          onPersist(currentTime);
-          lastPersistedRef.current = currentTime;
-        }
-      }
-
-      animationFrameRef.current = requestAnimationFrame(tick);
-    };
-
-    animationFrameRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
+      // Persist every 5 seconds
+      if (onPersist && currentTime - lastPersistedRef.current >= 5) {
+        onPersist(currentTime);
+        lastPersistedRef.current = currentTime;
       }
     };
+
+    // Initial update
+    updateDisplay();
+
+    // Use setInterval with a slightly shorter interval to catch up faster
+    // The actual time displayed is always accurate because it's based on Date.now()
+    const interval = setInterval(updateDisplay, 250);
+
+    return () => clearInterval(interval);
   }, [isRunning, onTimeUpdate, onPersist, getCurrentTime]);
 
   // Persist on unmount
