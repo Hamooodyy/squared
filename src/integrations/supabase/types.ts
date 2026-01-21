@@ -35,6 +35,27 @@ export type Database = {
         }
         Relationships: []
       }
+      puzzle_seed_overrides: {
+        Row: {
+          created_at: string
+          custom_seed: string
+          date_string: string
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          custom_seed: string
+          date_string: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          custom_seed?: string
+          date_string?: string
+          id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
