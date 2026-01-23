@@ -13,20 +13,6 @@ function createRng(seed: number): () => number {
   };
 }
 
-// Deterministic Fisher-Yates shuffle using our RNG
-function shuffleInPlace<T>(arr: T[], rng: () => number): void {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-}
-
-function shuffledCopy<T>(arr: T[], rng: () => number): T[] {
-  const copy = [...arr];
-  shuffleInPlace(copy, rng);
-  return copy;
-}
-
 // Get today's seed string (same for everyone globally) - used for API
 export function getTodaySeedString(): string {
   const today = new Date();
@@ -223,8 +209,8 @@ function attemptGeneration(seed: number, enforceUnique: boolean): PuzzlePiece[] 
   // Initial empty grid
   const initialGrid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
   
-  // Shuffle templates for this attempt (must be deterministic per seed)
-  const shuffledTemplates = shuffledCopy(pieceTemplates, rng);
+  // Shuffle templates for this attempt
+  const shuffledTemplates = [...pieceTemplates].sort(() => rng() - 0.5);
   
   // Use backtracking to find valid placement
   const result = backtrack(
@@ -318,7 +304,7 @@ function backtrack(
     
     // Try all rotations
     const rotations = getRotations(template);
-    const shuffledRotations = shuffledCopy(rotations, rng);
+    const shuffledRotations = [...rotations].sort(() => rng() - 0.5);
     
     for (const rotation of shuffledRotations) {
       // Try to place at first empty cell
@@ -466,7 +452,7 @@ function createFallbackPuzzle(seed: number): PuzzlePiece[] {
   
   // Shuffle colors based on seed
   const colors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  shuffleInPlace(colors, rng);
+  colors.sort(() => rng() - 0.5);
   
   for (let i = 0; i < 10; i++) {
     const cells = pieceMap.get(i) || [];

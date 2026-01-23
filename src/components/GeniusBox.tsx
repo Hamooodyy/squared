@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { PuzzleBoard, PuzzleBoardRef } from './PuzzleBoard';
 import { PieceTray, PieceTrayRef } from './PieceTray';
 import { Timer } from './Timer';
@@ -27,9 +27,7 @@ const CELL_SIZE_DESKTOP = 48;
 
 export function GeniusBox() {
   const [seed, setSeed] = useState(getTodaySeed);
-  // The date-key for the currently active puzzle. IMPORTANT: we keep this stable so
-  // the puzzle doesn't silently drift when the real-world date changes while the tab stays open.
-  const [dateSeedString, setDateSeedString] = useState(getTodaySeedString);
+  const [seedString, setSeedString] = useState(getTodaySeedString);
   const [pieces, setPieces] = useState<PuzzlePiece[]>([]);
   const [seedLoaded, setSeedLoaded] = useState(false);
   const [placedPieces, setPlacedPieces] = useState<Map<number, { x: number; y: number }>>(new Map());
@@ -70,74 +68,34 @@ export function GeniusBox() {
   const boardRef = useRef<PuzzleBoardRef>(null);
   const trayRef = useRef<PieceTrayRef>(null);
 
-  const initializingRef = useRef(false);
-
-  const hashSeedStringToNumber = useCallback((seedStr: string): number => {
-    // Same hashing approach as src/lib/puzzleGenerator.ts
-    let hash = 0;
-    for (let i = 0; i < seedStr.length; i++) {
-      const char = seedStr.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash;
-    }
-    return Math.abs(hash);
-  }, []);
-
-  const puzzleDateLabel = useMemo(() => {
-    const parts = dateSeedString.split('-');
-    if (parts.length === 3) {
-      const year = Number(parts[0]);
-      const month = Number(parts[1]); // NOTE: our seed string uses 0-based months
-      const day = Number(parts[2]);
-      const date = new Date(year, month, day);
-      if (!Number.isNaN(date.getTime())) {
-        return date.toLocaleDateString('en-US', {
-          weekday: 'long',
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        });
+  // Check for seed override and generate puzzle on mount
+  useEffect(() => {
+    async function initializePuzzle() {
+      const todayDateString = getTodaySeedString();
+      
+      // Check for admin seed override
+      const override = await getSeedOverride(todayDateString);
+      
+      let effectiveSeed = getTodaySeed();
+      let effectiveSeedString = todayDateString;
+      
+      if (override) {
+        // Use override seed string for puzzle generation
+        effectiveSeedString = override;
+        // Hash the override string for numeric seed
+        let hash = 0;
+        for (let i = 0; i < override.length; i++) {
+          const char = override.charCodeAt(i);
+          hash = ((hash << 5) - hash) + char;
+          hash = hash & hash;
+        }
+        effectiveSeed = Math.abs(hash);
       }
-    }
-
-    // Fallback (should be rare)
-    return getTodayDateString();
-  }, [dateSeedString]);
-
-  const initializePuzzle = useCallback(async (forcedDateSeedString?: string) => {
-    if (initializingRef.current) return;
-    initializingRef.current = true;
-
-    try {
-      const nextDateSeedString = forcedDateSeedString ?? getTodaySeedString();
-
-      // Reset UI/game state so we don't carry yesterday's progress into the new day.
-      setSeedLoaded(false);
-      setPieces([]);
-      setPlacedPieces(new Map());
-      setDraggingPiece(null);
-      setDraggingFromBoard(null);
-      setIsComplete(false);
-      setShowCompletionModal(false);
-      setTimerRunning(false);
-      setFinalTime(undefined);
-      setCurrentTime(0);
-      setHasStarted(false);
-      setAlreadyCompleted(false);
-      setSavedCompletionTime(null);
-      setReturningToTrayIds(new Set());
-      setTouchPosition(null);
-
-      setDateSeedString(nextDateSeedString);
-
-      // Check for admin seed override for the date-key
-      const override = await getSeedOverride(nextDateSeedString);
-      const activePuzzleSeedString = override ?? nextDateSeedString;
-      const effectiveSeed = hashSeedStringToNumber(activePuzzleSeedString);
-
+      
       setSeed(effectiveSeed);
-
-      const generatedPieces = override
+      setSeedString(effectiveSeedString);
+      
+      const generatedPieces = override 
         ? generatePuzzleFromSeedString(override)
         : generatePuzzle(effectiveSeed);
       setPieces(generatedPieces);
@@ -166,29 +124,12 @@ export function GeniusBox() {
           setCurrentTime(timerState.elapsedSeconds);
         }
       }
-
+      
       setSeedLoaded(true);
-    } finally {
-      initializingRef.current = false;
     }
-  }, [hashSeedStringToNumber]);
-
-  // Generate puzzle on mount
-  useEffect(() => {
+    
     initializePuzzle();
-  }, [initializePuzzle]);
-
-  // If the real-world date rolls over while the tab is open, refresh the puzzle.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const currentDateSeedString = getTodaySeedString();
-      if (currentDateSeedString !== dateSeedString) {
-        initializePuzzle(currentDateSeedString);
-      }
-    }, 30_000);
-
-    return () => clearInterval(interval);
-  }, [dateSeedString, initializePuzzle]);
+  }, []);
 
   // Check for completion
   useEffect(() => {
@@ -512,7 +453,6 @@ export function GeniusBox() {
         onOpenChange={setShowCompletionModal}
         userTime={savedCompletionTime ?? finalTime ?? 0}
         puzzleSeed={seed}
-        puzzleSeedString={dateSeedString}
         piecesCount={pieces.length}
         alreadyCompleted={alreadyCompleted}
       />
@@ -523,7 +463,7 @@ export function GeniusBox() {
           s<sup>2</sup>
         </h1>
         <p className="text-muted-foreground text-xs md:text-base">
-          {puzzleDateLabel}
+          {getTodayDateString()}
         </p>
       </header>
 

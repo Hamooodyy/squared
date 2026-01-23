@@ -9,15 +9,13 @@ import {
 import { ShareButton } from './ShareButton';
 import { Clock, Trophy, Users, Calendar } from 'lucide-react';
 import { getPuzzleStats, submitCompletion, PuzzleStats } from '@/lib/puzzleApi';
+import { getTodaySeedString } from '@/lib/puzzleGenerator';
 
 interface CompletionModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   userTime: number;
   puzzleSeed: number;
-  // The date-key for the currently active daily puzzle (e.g. "2026-0-22").
-  // Must be provided by the game container so it stays consistent across midnight.
-  puzzleSeedString: string;
   piecesCount: number;
   alreadyCompleted: boolean;
 }
@@ -34,18 +32,12 @@ export function CompletionModal({
   onOpenChange,
   userTime,
   puzzleSeed,
-  puzzleSeedString,
   piecesCount,
   alreadyCompleted,
 }: CompletionModalProps) {
   const [stats, setStats] = useState<PuzzleStats | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
-
-  // If the active puzzle changes (day rollover / refresh), reset modal state.
-  useEffect(() => {
-    setStats(null);
-    setHasSubmitted(false);
-  }, [puzzleSeedString]);
+  const puzzleSeedString = getTodaySeedString();
 
   useEffect(() => {
     if (isOpen) {
