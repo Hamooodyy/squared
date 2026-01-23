@@ -1,16 +1,18 @@
-// Seeded random number generator (returns 0-1)
-function seededRandom(seed: number): number {
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
+// Mulberry32 - a high-quality 32-bit seeded PRNG
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0; // Ensure unsigned 32-bit
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 // Create a stateful random number generator
 function createRng(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state++;
-    return seededRandom(state);
-  };
+  return mulberry32(seed);
 }
 
 // Get today's seed string (same for everyone globally) - used for API
