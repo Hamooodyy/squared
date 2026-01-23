@@ -7,7 +7,7 @@ import { CompletionModal } from './CompletionModal';
 import { ThemeToggle } from './ThemeToggle';
 import { NextPuzzleCountdown } from './NextPuzzleCountdown';
 import { TouchDragLayer } from './TouchDragLayer';
-import { generatePuzzle, generatePuzzleFromSeedString, getTodaySeed, getTodaySeedString, getTodayDateString, PuzzlePiece } from '@/lib/puzzleGenerator';
+import { generatePuzzle, generatePuzzleFromSeedString, getTodaySeed, getTodaySeedString, getTodayDateString, PuzzlePiece, shufflePiecesOrder } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime, getTimerState, saveTimerState } from '@/lib/completionStorage';
 import { getSeedOverride } from '@/lib/seedOverride';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
@@ -98,7 +98,10 @@ export function GeniusBox() {
       const generatedPieces = override 
         ? generatePuzzleFromSeedString(override)
         : generatePuzzle(effectiveSeed);
-      setPieces(generatedPieces);
+      
+      // Shuffle piece order so tray doesn't reveal solution
+      const shuffledPieces = shufflePiecesOrder(generatedPieces, effectiveSeed);
+      setPieces(shuffledPieces);
 
       // Check if user already completed today's puzzle (using effective seed)
       if (hasCompletedPuzzle(effectiveSeed)) {

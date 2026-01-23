@@ -15,6 +15,19 @@ function createRng(seed: number): () => number {
   return mulberry32(seed);
 }
 
+// Shuffle the order of pieces deterministically based on seed (Fisher-Yates)
+export function shufflePiecesOrder(pieces: PuzzlePiece[], seed: number): PuzzlePiece[] {
+  const rng = createRng(seed + 5000); // Offset to get different random sequence
+  const shuffled = [...pieces];
+  
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  
+  return shuffled;
+}
+
 // Get today's seed string (same for everyone globally) - used for API
 export function getTodaySeedString(): string {
   const today = new Date();
