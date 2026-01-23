@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Trophy, Clock, Target, TrendingUp, Lock, RefreshCw } from 'lucide-react';
+import { Trophy, Clock, Target, TrendingUp, Lock, RefreshCw, CheckCircle, AlertTriangle, Search } from 'lucide-react';
 import { generatePuzzleFromSeedString, getTodaySeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
 import { Calendar } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,25 @@ import { toast } from 'sonner';
 import { clearSeedOverrideCache } from '@/lib/seedOverride';
 // Admin password - change this to your desired password
 const ADMIN_PASSWORD = 'squared2026';
+
+// Helper to generate a solution signature from pieces
+function getSolutionSignature(pieces: PuzzlePiece[]): string {
+  // Create a 6x6 grid and fill with piece indices
+  const grid: number[][] = Array(6).fill(null).map(() => Array(6).fill(-1));
+  pieces.forEach((piece, index) => {
+    piece.cells.forEach(cell => {
+      if (cell.x >= 0 && cell.x < 6 && cell.y >= 0 && cell.y < 6) {
+        grid[cell.y][cell.x] = index;
+      }
+    });
+  });
+  return grid.flat().join(',');
+}
+
+// Generate seed string for a specific date
+function getSeedStringForDate(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
 
 interface DailyStats {
   puzzle_seed: string;
@@ -173,6 +192,140 @@ function TodaysPuzzle({ onRegenerate }: { onRegenerate: () => void }) {
   );
 }
 
+// Uniqueness verification component
+function UniquenessCheck() {
+  const [isChecking, setIsChecking] = useState(false);
+  const [daysToCheck, setDaysToCheck] = useState(30);
+  const [results, setResults] = useState<{
+    checked: boolean;
+    totalDays: number;
+    uniqueCount: number;
+    duplicates: { date1: string; date2: string; seed1: string; seed2: string }[];
+  } | null>(null);
+
+  const runCheck = useCallback(() => {
+    setIsChecking(true);
+    
+    // Use setTimeout to allow UI to update
+    setTimeout(() => {
+      const today = new Date();
+      const signatures = new Map<string, { date: Date; seed: string }>();
+      const duplicates: { date1: string; date2: string; seed1: string; seed2: string }[] = [];
+      
+      for (let i = 0; i < daysToCheck; i++) {
+        const checkDate = new Date(today);
+        checkDate.setDate(today.getDate() + i);
+        
+        const seedString = getSeedStringForDate(checkDate);
+        const pieces = generatePuzzleFromSeedString(seedString);
+        const signature = getSolutionSignature(pieces);
+        
+        const existing = signatures.get(signature);
+        if (existing) {
+          duplicates.push({
+            date1: existing.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            date2: checkDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            seed1: getSeedStringForDate(existing.date),
+            seed2: seedString,
+          });
+        } else {
+          signatures.set(signature, { date: checkDate, seed: seedString });
+        }
+      }
+      
+      setResults({
+        checked: true,
+        totalDays: daysToCheck,
+        uniqueCount: signatures.size,
+        duplicates,
+      });
+      setIsChecking(false);
+    }, 50);
+  }, [daysToCheck]);
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-lg font-semibold flex items-center gap-2">
+          <Search className="h-5 w-5" />
+          Puzzle Uniqueness Check
+        </CardTitle>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Next</span>
+            <Input
+              type="number"
+              value={daysToCheck}
+              onChange={(e) => setDaysToCheck(Math.max(1, Math.min(365, parseInt(e.target.value) || 30)))}
+              className="w-20 h-8"
+              min={1}
+              max={365}
+            />
+            <span className="text-sm text-muted-foreground">days</span>
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={runCheck}
+            disabled={isChecking}
+            className="gap-2"
+          >
+            {isChecking ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                Checking...
+              </>
+            ) : (
+              <>
+                <Search className="h-4 w-4" />
+                Run Check
+              </>
+            )}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {!results?.checked ? (
+          <p className="text-sm text-muted-foreground">
+            Click "Run Check" to verify that upcoming puzzles have unique solutions.
+          </p>
+        ) : results.duplicates.length === 0 ? (
+          <div className="flex items-center gap-3 text-green-600 dark:text-green-400">
+            <CheckCircle className="h-5 w-5" />
+            <span className="font-medium">
+              All {results.totalDays} puzzles are unique! ({results.uniqueCount} distinct solutions)
+            </span>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="h-5 w-5" />
+              <span className="font-medium">
+                Found {results.duplicates.length} duplicate(s) in {results.totalDays} days
+              </span>
+            </div>
+            <div className="space-y-2">
+              {results.duplicates.map((dup, i) => (
+                <div key={i} className="flex items-center gap-4 text-sm bg-amber-50 dark:bg-amber-900/20 p-2 rounded">
+                  <div className="flex items-center gap-2">
+                    <PuzzleSolution seed={dup.seed1} />
+                    <span>{dup.date1}</span>
+                  </div>
+                  <span className="text-muted-foreground">=</span>
+                  <div className="flex items-center gap-2">
+                    <PuzzleSolution seed={dup.seed2} />
+                    <span>{dup.date2}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function formatTime(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
@@ -329,6 +482,9 @@ export default function AdminStats() {
           setLoading(true);
           setTimeout(() => setLoading(false), 100);
         }} />
+
+        {/* Uniqueness Check */}
+        <UniquenessCheck />
 
         {/* Overall Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
