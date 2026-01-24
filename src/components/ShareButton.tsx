@@ -19,7 +19,7 @@ export function ShareButton({ time }: ShareButtonProps) {
     const shareText = `🧩 s² - ${today}
 ⏱️ ${formatTime(time)}
 
-Can you beat my time? Play at https://squared.lovable.app`;
+Can you beat my time? Play at https://sq2.io`;
 
     // Only use native share on mobile devices to avoid Windows taskbar popup
     const isMobile = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
