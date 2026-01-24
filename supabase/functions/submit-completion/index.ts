@@ -48,17 +48,17 @@ function recordSubmission(ip: string, puzzleSeed: string): void {
   rateLimitMap.get(ip)!.set(puzzleSeed, Date.now())
 }
 
-function getTodaySeed(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = now.getMonth()
-  const day = now.getDate()
-  return `${year}-${month}-${day}`
-}
-
 // Validation constants
 const MIN_COMPLETION_TIME_MS = 5000      // 5 seconds minimum
 const MAX_COMPLETION_TIME_MS = 3600000   // 1 hour maximum
+
+// Validate puzzle seed format (YYYY-M-D or numeric override)
+function isValidSeedFormat(seed: string): boolean {
+  // Accept date format like "2026-0-23" or numeric seeds from admin overrides
+  const datePattern = /^\d{4}-\d{1,2}-\d{1,2}$/
+  const numericPattern = /^\d+$/
+  return datePattern.test(seed) || numericPattern.test(seed)
+}
 
 Deno.serve(async (req) => {
   // Handle CORS preflight
@@ -84,12 +84,11 @@ Deno.serve(async (req) => {
       )
     }
 
-    // Validate puzzle_seed matches today's puzzle
-    const todaySeed = getTodaySeed()
-    if (puzzle_seed !== todaySeed) {
-      console.log(`Invalid puzzle seed: ${puzzle_seed}, expected: ${todaySeed}`)
+    // Validate puzzle_seed format (accept any valid seed, don't enforce server date)
+    if (!isValidSeedFormat(puzzle_seed)) {
+      console.log(`Invalid puzzle seed format: ${puzzle_seed}`)
       return new Response(
-        JSON.stringify({ error: 'Invalid puzzle seed - must be today\'s puzzle' }),
+        JSON.stringify({ error: 'Invalid puzzle seed format' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
