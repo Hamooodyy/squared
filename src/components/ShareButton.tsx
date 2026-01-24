@@ -51,22 +51,21 @@ Can you beat my time? Play at https://sq2.io`;
   };
 
   return (
-    <Button
+    <button
       onClick={handleShare}
-      className="gap-2 bg-success hover:bg-success/90 text-success-foreground"
-      size="lg"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground transition-colors"
     >
       {copied ? (
         <>
-          <Check className="w-4 h-4" />
-          Copied!
+          <Check className="w-3.5 h-3.5" />
+          <span>Copied</span>
         </>
       ) : (
         <>
-          <Share2 className="w-4 h-4" />
-          Share Result
+          <Copy className="w-3.5 h-3.5" />
+          <span>Share</span>
         </>
       )}
-    </Button>
+    </button>
   );
 }

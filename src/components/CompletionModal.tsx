@@ -2,12 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import { ShareButton } from './ShareButton';
-import { Clock, Trophy, Users, Calendar } from 'lucide-react';
 import { getPuzzleStats, submitCompletion, PuzzleStats } from '@/lib/puzzleApi';
 import { getTodaySeedString } from '@/lib/puzzleGenerator';
 
@@ -27,6 +23,37 @@ function formatTime(seconds: number): string {
   return `${mins}m ${secs}s`;
 }
 
+function getPerformanceNote(userTime: number, stats: PuzzleStats | null): string | null {
+  if (!stats) return null;
+  
+  const { globalAverage, fastestTime, totalCompletions } = stats;
+  
+  // New record
+  if (fastestTime !== null && userTime <= fastestTime) {
+    return "Fastest time recorded.";
+  }
+  
+  // Compare to average
+  if (globalAverage !== null) {
+    const diff = userTime - globalAverage;
+    const percentDiff = Math.abs(diff / globalAverage) * 100;
+    
+    if (diff < 0) {
+      if (percentDiff > 30) return "Well ahead of the pack.";
+      return "Faster than most.";
+    } else if (diff > 0) {
+      if (percentDiff > 50) return "A steady solve.";
+      return "Right around average.";
+    }
+  }
+  
+  if (totalCompletions && totalCompletions < 5) {
+    return "Early solver today.";
+  }
+  
+  return null;
+}
+
 export function CompletionModal({
   isOpen,
   onOpenChange,
@@ -41,7 +68,6 @@ export function CompletionModal({
 
   useEffect(() => {
     if (isOpen) {
-      // Only submit if this is a fresh completion (not returning to view results)
       if (!hasSubmitted && !alreadyCompleted) {
         submitCompletion(puzzleSeedString, userTime * 1000).then((success) => {
           if (success) {
@@ -49,96 +75,64 @@ export function CompletionModal({
           }
         });
       }
-      // Always fetch fresh stats when modal opens
       getPuzzleStats(puzzleSeedString).then(setStats);
     }
   }, [isOpen, hasSubmitted, alreadyCompleted, puzzleSeedString, userTime]);
 
-  const isBestTime = stats?.fastestTime !== null && userTime <= stats?.fastestTime;
+  const performanceNote = getPerformanceNote(userTime, stats);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md border-0 bg-gradient-to-b from-background to-muted/30 shadow-2xl">
-        <DialogHeader className="space-y-4 pb-2">
-          <div className="mx-auto w-16 h-16 rounded-full bg-success/15 flex items-center justify-center">
-            <span className="text-3xl">🎉</span>
+      <DialogContent className="sm:max-w-sm border border-border/60 bg-background shadow-xl p-0 gap-0">
+        <div className="p-6 pb-5">
+          {/* Header - understated */}
+          <p className="text-sm text-muted-foreground tracking-wide">
+            You solved it.
+          </p>
+          
+          {/* User's Time - Typography focused */}
+          <div className="mt-4 mb-6">
+            <p className="text-5xl font-serif font-medium tracking-tight text-foreground">
+              {formatTime(userTime)}
+            </p>
+            {performanceNote && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {performanceNote}
+              </p>
+            )}
           </div>
-          <DialogTitle className="font-serif text-3xl text-center tracking-tight">
-            Puzzle Complete!
-          </DialogTitle>
-          <DialogDescription className="text-center text-base text-muted-foreground">
-            Congratulations on completing today's Square!
-          </DialogDescription>
-        </DialogHeader>
 
-        <div className="space-y-5 py-2">
-          {/* User's Time - Hero Card */}
-          <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-success/20 via-success/10 to-transparent p-5 border border-success/20">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-success/10 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2" />
-            <div className="relative flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-success/20 flex items-center justify-center">
-                  <Clock className="w-6 h-6 text-success" />
-                </div>
+          {/* Supporting Stats - subdued */}
+          {stats && (stats.globalAverage !== null || stats.fastestTime !== null) && (
+            <div className="flex gap-6 text-sm border-t border-border/40 pt-4">
+              {stats.globalAverage !== null && (
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Your Time</p>
-                  <p className="text-3xl font-bold text-success tracking-tight">{formatTime(userTime)}</p>
+                  <p className="text-muted-foreground/70">avg</p>
+                  <p className="font-medium text-muted-foreground">{formatTime(stats.globalAverage)}</p>
                 </div>
-              </div>
-              {isBestTime && (
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-success bg-success/20 px-3 py-1.5 rounded-full">
-                  <Trophy className="w-4 h-4" />
-                  <span>NEW BEST!</span>
+              )}
+              {stats.fastestTime !== null && (
+                <div>
+                  <p className="text-muted-foreground/70">fastest</p>
+                  <p className="font-medium text-muted-foreground">{formatTime(stats.fastestTime)}</p>
+                </div>
+              )}
+              {stats.totalCompletions !== null && stats.totalCompletions > 0 && (
+                <div>
+                  <p className="text-muted-foreground/70">solves</p>
+                  <p className="font-medium text-muted-foreground">{stats.totalCompletions}</p>
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Stats Grid */}
-          {stats && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="group relative overflow-hidden rounded-xl bg-muted/40 p-4 transition-all hover:bg-muted/60">
-                <div className="flex flex-col gap-2">
-                  <div className="w-9 h-9 rounded-lg bg-background/80 flex items-center justify-center shadow-sm">
-                    <Users className="w-4 h-4 text-muted-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Avg Time</p>
-                    <p className="text-xl font-bold tracking-tight">
-                      {stats.globalAverage !== null ? formatTime(stats.globalAverage) : '--'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="group relative overflow-hidden rounded-xl bg-muted/40 p-4 transition-all hover:bg-muted/60">
-                <div className="flex flex-col gap-2">
-                  <div className="w-9 h-9 rounded-lg bg-background/80 flex items-center justify-center shadow-sm">
-                    <Trophy className="w-4 h-4 text-muted-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Fastest</p>
-                    <p className="text-xl font-bold tracking-tight">
-                      {stats.fastestTime !== null ? formatTime(stats.fastestTime) : '--'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
           )}
+        </div>
 
-          {/* Tomorrow Reminder */}
-          <div className="flex items-center gap-4 p-4 rounded-xl border border-border/50 bg-card/50 backdrop-blur-sm">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <Calendar className="w-5 h-5 text-primary" />
-            </div>
-            <p className="text-sm font-medium text-muted-foreground">
-              Come back tomorrow for a new challenge!
+        {/* Footer - subtle actions */}
+        <div className="px-6 py-4 border-t border-border/40 bg-muted/20">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground/60">
+              New puzzle tomorrow
             </p>
-          </div>
-
-          {/* Share Button */}
-          <div className="flex justify-center pt-1">
             <ShareButton time={userTime} />
           </div>
         </div>
