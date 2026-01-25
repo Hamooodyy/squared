@@ -4,6 +4,7 @@ import {
   DialogContent,
 } from '@/components/ui/dialog';
 import { ShareButton } from './ShareButton';
+import { Confetti } from './Confetti';
 import { getPuzzleStats, submitCompletion, PuzzleStats } from '@/lib/puzzleApi';
 import { getTodaySeedString } from '@/lib/puzzleGenerator';
 
@@ -82,50 +83,46 @@ export function CompletionModal({
   const performanceNote = getPerformanceNote(userTime, stats);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm border border-border/60 bg-background shadow-xl p-0 gap-0">
-        <div className="p-6 pb-5">
-          {/* Header - understated */}
-          <p className="text-sm text-muted-foreground tracking-wide">
-            You solved it.
-          </p>
-          
-          {/* User's Time - Typography focused */}
-          <div className="mt-4 mb-6">
-            <p className="text-5xl font-serif font-medium tracking-tight text-foreground">
-              {formatTime(userTime)}
+    <>
+      <Confetti trigger={isOpen} />
+      <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-sm border border-border/60 bg-background shadow-xl p-0 gap-0">
+          <div className="p-6 pb-5">
+            {/* Header - understated */}
+            <p className="text-sm text-muted-foreground tracking-wide">
+              You solved it.
             </p>
-            {performanceNote && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {performanceNote}
+            
+            {/* User's Time - Typography focused */}
+            <div className="mt-4 mb-6">
+              <p className="text-5xl font-serif font-medium tracking-tight text-foreground">
+                {formatTime(userTime)}
               </p>
-            )}
-          </div>
-
-          {/* Supporting Stats - subdued */}
-          {stats && (stats.globalAverage !== null || stats.fastestTime !== null) && (
-            <div className="flex gap-6 text-sm border-t border-border/40 pt-4">
-              {stats.globalAverage !== null && (
-                <div>
-                  <p className="text-muted-foreground/70">avg</p>
-                  <p className="font-medium text-muted-foreground">{formatTime(stats.globalAverage)}</p>
-                </div>
-              )}
-              {stats.fastestTime !== null && (
-                <div>
-                  <p className="text-muted-foreground/70">fastest</p>
-                  <p className="font-medium text-muted-foreground">{formatTime(stats.fastestTime)}</p>
-                </div>
-              )}
-              {stats.totalCompletions !== null && stats.totalCompletions > 0 && (
-                <div>
-                  <p className="text-muted-foreground/70">solves</p>
-                  <p className="font-medium text-muted-foreground">{stats.totalCompletions}</p>
-                </div>
+              {performanceNote && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {performanceNote}
+                </p>
               )}
             </div>
-          )}
-        </div>
+
+            {/* Supporting Stats - subdued */}
+            {stats && (stats.globalAverage !== null || stats.fastestTime !== null) && (
+              <div className="flex gap-6 text-sm border-t border-border/40 pt-4">
+                {stats.globalAverage !== null && (
+                  <div>
+                    <p className="text-muted-foreground/70">avg</p>
+                    <p className="font-medium text-muted-foreground">{formatTime(stats.globalAverage)}</p>
+                  </div>
+                )}
+                {stats.fastestTime !== null && (
+                  <div>
+                    <p className="text-muted-foreground/70">fastest</p>
+                    <p className="font-medium text-muted-foreground">{formatTime(stats.fastestTime)}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
         {/* Footer - subtle actions */}
         <div className="px-6 py-4 border-t border-border/40 bg-muted/20">
@@ -136,7 +133,8 @@ export function CompletionModal({
             <ShareButton time={userTime} />
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
