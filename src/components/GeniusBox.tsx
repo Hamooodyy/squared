@@ -24,6 +24,8 @@ import {
 const GRID_SIZE = 6;
 const CELL_SIZE_MOBILE = 52;
 const CELL_SIZE_DESKTOP = 48;
+const TRAY_CELL_SIZE_MOBILE = 32;
+const TRAY_CELL_SIZE_DESKTOP = 36;
 
 export function GeniusBox() {
   const [seed, setSeed] = useState(getTodaySeed);
@@ -173,8 +175,8 @@ export function GeniusBox() {
   }, [placedPieces, pieces, currentTime, alreadyCompleted, seed]);
 
   const handleDragStart = useCallback((e: React.DragEvent | React.TouchEvent, piece: PuzzlePiece) => {
-    // Disable interactions if already completed
-    if (alreadyCompleted) return;
+    // Disable interactions if puzzle is completed (either loaded from storage or just solved)
+    if (alreadyCompleted || isComplete) return;
 
     setDraggingPiece(piece);
     
@@ -201,7 +203,7 @@ export function GeniusBox() {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', piece.id.toString());
     }
-  }, [hasStarted, placedPieces, alreadyCompleted]);
+  }, [hasStarted, placedPieces, alreadyCompleted, isComplete]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent, _piece: PuzzlePiece) => {
     if (e.touches.length > 0) {
@@ -434,12 +436,10 @@ export function GeniusBox() {
     setTouchPosition(null);
   };
 
+  const trayCellSize = isMobile ? TRAY_CELL_SIZE_MOBILE : TRAY_CELL_SIZE_DESKTOP;
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-start md:justify-center pt-12 md:pt-8 px-3 pb-4 md:p-8">
-      {/* Theme Toggle at Top Right */}
-      <div className="fixed top-3 right-3 z-50">
-        <ThemeToggle />
-      </div>
+    <div className="min-h-screen flex flex-col items-center justify-start md:justify-center pt-6 md:pt-8 px-3 pb-4 md:p-8">
 
       <Confetti trigger={isComplete} />
 
@@ -524,6 +524,10 @@ export function GeniusBox() {
                 </p>
               </DialogDescription>
             </DialogHeader>
+            <div className="border-t border-border pt-4 mt-2 flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Appearance</span>
+              <ThemeToggle />
+            </div>
           </DialogContent>
         </Dialog>
       </div>
@@ -553,7 +557,7 @@ export function GeniusBox() {
             ref={trayRef}
             pieces={pieces}
             placedPieceIds={new Set(placedPieces.keys())}
-            cellSize={cellSize * 0.75}
+            cellSize={trayCellSize}
             draggingPiece={draggingPiece}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
