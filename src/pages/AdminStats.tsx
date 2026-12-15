@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { clearSeedOverrideCache } from '@/lib/seedOverride';
+import { buildDailyStats, type DailyStats } from '@/lib/adminStats';
 // Admin password - change this to your desired password
 const ADMIN_PASSWORD = 'squared2026';
 
@@ -29,14 +30,6 @@ function getSolutionSignature(pieces: PuzzlePiece[]): string {
 // Generate seed string for a specific date
 function getSeedStringForDate(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
-
-interface DailyStats {
-  puzzle_seed: string;
-  date: string;
-  completions: number;
-  avg_time: number;
-  fastest_time: number;
 }
 
 interface OverallStats {
@@ -360,10 +353,17 @@ export default function AdminStats() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        // Fetch all completions
-        const { data, error } = await supabase
-          .from('puzzle_completions')
-          .select('puzzle_seed, completion_time');
+        // Fetch all completions and any seed overrides for accurate date sorting
+        const [completionsRes, overridesRes] = await Promise.all([
+          supabase
+            .from('puzzle_completions')
+            .select('puzzle_seed, completion_time, created_at'),
+          supabase
+            .from('puzzle_seed_overrides')
+            .select('custom_seed, date_string'),
+        ]);
+
+        const { data, error } = completionsRes;
 
         if (error) throw error;
 
@@ -372,44 +372,7 @@ export default function AdminStats() {
           return;
         }
 
-        // Group by puzzle_seed and calculate stats
-        const grouped = data.reduce((acc, row) => {
-          const seed = row.puzzle_seed;
-          if (!acc[seed]) {
-            acc[seed] = { times: [], count: 0 };
-          }
-          acc[seed].times.push(row.completion_time);
-          acc[seed].count++;
-          return acc;
-        }, {} as Record<string, { times: number[]; count: number }>);
-
-        const daily: DailyStats[] = Object.entries(grouped)
-          .map(([seed, stats]) => {
-            // Parse seed format "YYYY-M-D" to readable date
-            const parts = seed.split('-');
-            let dateStr = seed;
-            if (parts.length === 3) {
-              const year = parseInt(parts[0]);
-              const month = parseInt(parts[1]);
-              const day = parseInt(parts[2]);
-              const date = new Date(year, month, day);
-              dateStr = date.toLocaleDateString('en-US', { 
-                weekday: 'short', 
-                year: 'numeric', 
-                month: 'short', 
-                day: 'numeric' 
-              });
-            }
-            return {
-              puzzle_seed: seed,
-              date: dateStr,
-              completions: stats.count,
-              avg_time: stats.times.reduce((a, b) => a + b, 0) / stats.times.length,
-              fastest_time: Math.min(...stats.times),
-            };
-          })
-          .sort((a, b) => b.puzzle_seed.localeCompare(a.puzzle_seed));
-
+        const daily = buildDailyStats(data, overridesRes.data ?? []);
         setDailyStats(daily);
 
         // Calculate overall stats
@@ -418,7 +381,7 @@ export default function AdminStats() {
           totalCompletions: data.length,
           avgCompletionTime: allTimes.reduce((a, b) => a + b, 0) / allTimes.length,
           fastestEver: Math.min(...allTimes),
-          uniquePuzzles: Object.keys(grouped).length,
+          uniquePuzzles: daily.length,
         });
       } catch (err) {
         console.error('Failed to fetch stats:', err);
