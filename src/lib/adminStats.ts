@@ -39,6 +39,23 @@ export function parseSeedDate(seed: string): Date | null {
   return date;
 }
 
+// Override seeds look like "override-<creation time in ms>-<random>". Only the
+// current day's override row is readable, so older ones get their date from
+// the seed itself.
+export function parseOverrideSeedDate(seed: string): Date | null {
+  const match = /^override-(\d{12,14})-/.exec(seed.trim());
+  if (!match) return null;
+
+  const created = new Date(Number(match[1]));
+  if (Number.isNaN(created.getTime())) return null;
+
+  return new Date(
+    created.getUTCFullYear(),
+    created.getUTCMonth(),
+    created.getUTCDate(),
+  );
+}
+
 function formatDisplayDate(date: Date): string {
   return date.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -87,7 +104,8 @@ export function buildDailyStats(
       const overrideDateString = overrideDateMap.get(seed);
       const parsedDate =
         parseSeedDate(seed) ??
-        (overrideDateString ? parseSeedDate(overrideDateString) : null);
+        (overrideDateString ? parseSeedDate(overrideDateString) : null) ??
+        parseOverrideSeedDate(seed);
 
       const dateStr = parsedDate ? formatDisplayDate(parsedDate) : seed;
       const sortTimestamp = parsedDate

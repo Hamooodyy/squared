@@ -38,4 +38,23 @@ describe('buildDailyStats descending date sorting', () => {
       '2026-0-20',
     ]);
   });
+
+  it('dates an override puzzle from its seed when its override record is not readable', () => {
+    const stats = buildDailyStats(
+      [
+        { puzzle_seed: '2026-0-22', completion_time: 10000 },
+        // Created 2026-01-21T12:31:17Z
+        { puzzle_seed: 'override-1768998677482-0noeq6', completion_time: 9000, created_at: '2026-01-25T09:00:00Z' },
+        { puzzle_seed: '2026-0-20', completion_time: 11000 },
+      ],
+      [],
+    );
+
+    expect(stats.map((s) => s.puzzle_seed)).toEqual([
+      '2026-0-22',
+      'override-1768998677482-0noeq6',
+      '2026-0-20',
+    ]);
+    expect(stats[1].date).toBe('Wed, Jan 21, 2026');
+  });
 });
