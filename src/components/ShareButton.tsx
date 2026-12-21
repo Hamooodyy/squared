@@ -13,7 +13,8 @@ export function ShareButton({ time }: ShareButtonProps) {
   const handleShare = async () => {
     const today = new Date().toLocaleDateString('en-US', { 
       month: 'short', 
-      day: 'numeric' 
+      day: 'numeric',
+      timeZone: 'UTC'
     });
     
     const shareText = `🧩 s² - ${today}

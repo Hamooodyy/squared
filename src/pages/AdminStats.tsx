@@ -3,13 +3,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Trophy, Clock, Target, TrendingUp, Lock, RefreshCw, CheckCircle, AlertTriangle, Search } from 'lucide-react';
-import { generatePuzzleFromSeedString, getTodaySeedString, type PuzzlePiece } from '@/lib/puzzleGenerator';
+import { generatePuzzleFromSeedString, getTodaySeedString, getTodayDateString, type PuzzlePiece } from '@/lib/puzzleGenerator';
 import { Calendar } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { clearSeedOverrideCache } from '@/lib/seedOverride';
 import { buildDailyStats, type DailyStats } from '@/lib/adminStats';
+import { useDailyPuzzleDate } from '@/hooks/useDailyPuzzleDate';
 // Admin password - change this to your desired password
 const ADMIN_PASSWORD = 'squared2026';
 
@@ -29,7 +30,7 @@ function getSolutionSignature(pieces: PuzzlePiece[]): string {
 
 // Generate seed string for a specific date
 function getSeedStringForDate(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  return getTodaySeedString(date);
 }
 
 interface OverallStats {
@@ -80,13 +81,7 @@ function TodaysPuzzle({ onRegenerate }: { onRegenerate: () => void }) {
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [currentSeed, setCurrentSeed] = useState<string | null>(null);
   
-  const today = new Date();
-  const dateStr = today.toLocaleDateString('en-US', { 
-    weekday: 'long', 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
-  });
+  const dateStr = getTodayDateString();
 
   // Fetch current seed override
   useEffect(() => {
@@ -207,7 +202,7 @@ function UniquenessCheck() {
       
       for (let i = 0; i < daysToCheck; i++) {
         const checkDate = new Date(today);
-        checkDate.setDate(today.getDate() + i);
+        checkDate.setUTCDate(today.getUTCDate() + i);
         
         const seedString = getSeedStringForDate(checkDate);
         const pieces = generatePuzzleFromSeedString(seedString);
@@ -216,8 +211,8 @@ function UniquenessCheck() {
         const existing = signatures.get(signature);
         if (existing) {
           duplicates.push({
-            date1: existing.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            date2: checkDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            date1: existing.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+            date2: checkDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
             seed1: getSeedStringForDate(existing.date),
             seed2: seedString,
           });
@@ -330,6 +325,7 @@ function formatTime(ms: number): string {
 }
 
 export default function AdminStats() {
+  const puzzleDate = useDailyPuzzleDate();
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return sessionStorage.getItem('adminAuth') === 'true';
   });
@@ -440,7 +436,7 @@ export default function AdminStats() {
         <h1 className="text-3xl font-bold text-foreground">Puzzle Stats Dashboard</h1>
 
         {/* Today's Puzzle Solution */}
-        <TodaysPuzzle onRegenerate={() => {
+        <TodaysPuzzle key={puzzleDate} onRegenerate={() => {
           // Force a re-render by triggering stats refresh
           setLoading(true);
           setTimeout(() => setLoading(false), 100);

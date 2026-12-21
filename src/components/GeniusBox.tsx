@@ -10,6 +10,7 @@ import { TouchDragLayer } from './TouchDragLayer';
 import { generatePuzzle, generatePuzzleFromSeedString, getTodaySeed, getTodaySeedString, getTodayDateString, PuzzlePiece, shufflePiecesOrder } from '@/lib/puzzleGenerator';
 import { hasCompletedPuzzle, markPuzzleCompleted, getCompletedTime, getTimerState, saveTimerState } from '@/lib/completionStorage';
 import { getSeedOverride } from '@/lib/seedOverride';
+import { useDailyPuzzleDate } from '@/hooks/useDailyPuzzleDate';
 import { RotateCcw, HelpCircle, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +29,11 @@ const TRAY_CELL_SIZE_MOBILE = 32;
 const TRAY_CELL_SIZE_DESKTOP = 36;
 
 export function GeniusBox() {
+  const date = useDailyPuzzleDate();
+  return <DailyGame key={date} />;
+}
+
+function DailyGame() {
   const [seed, setSeed] = useState(getTodaySeed);
   const [seedString, setSeedString] = useState(getTodaySeedString);
   const [pieces, setPieces] = useState<PuzzlePiece[]>([]);
@@ -456,6 +462,7 @@ export function GeniusBox() {
         onOpenChange={setShowCompletionModal}
         userTime={savedCompletionTime ?? finalTime ?? 0}
         puzzleSeed={seed}
+        puzzleSeedString={seedString}
         piecesCount={pieces.length}
         alreadyCompleted={alreadyCompleted}
       />

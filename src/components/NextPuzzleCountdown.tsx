@@ -1,12 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
+import { getMillisecondsUntilNextPuzzle } from '@/lib/puzzleGenerator';
 
 function getTimeUntilMidnight(): { hours: number; minutes: number; seconds: number } {
-  const now = new Date();
-  const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
-  
-  const diff = midnight.getTime() - now.getTime();
+  const diff = getMillisecondsUntilNextPuzzle();
   
   const hours = Math.floor(diff / (1000 * 60 * 60));
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));

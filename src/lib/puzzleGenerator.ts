@@ -15,6 +15,16 @@ function createRng(seed: number): () => number {
   return mulberry32(seed);
 }
 
+// Never use a random sort comparator: engines call comparators in different orders.
+function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
 // Shuffle the order of pieces deterministically based on seed (Fisher-Yates)
 export function shufflePiecesOrder(pieces: PuzzlePiece[], seed: number): PuzzlePiece[] {
   const rng = createRng(seed + 5000); // Offset to get different random sequence
@@ -29,9 +39,8 @@ export function shufflePiecesOrder(pieces: PuzzlePiece[], seed: number): PuzzleP
 }
 
 // Get today's seed string (same for everyone globally) - used for API
-export function getTodaySeedString(): string {
-  const today = new Date();
-  return `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+export function getTodaySeedString(today = new Date()): string {
+  return `${today.getUTCFullYear()}-${today.getUTCMonth()}-${today.getUTCDate()}`;
 }
 
 // Get today's seed as a number (same for everyone globally) - used for puzzle generation
@@ -136,15 +145,6 @@ function assignColors(pieces: PuzzlePiece[]): void {
   });
 }
 
-// Date when unique shape constraint was introduced (2026-01-20)
-const UNIQUE_SHAPE_CONSTRAINT_DATE = new Date(2026, 0, 20); // January 20, 2026
-
-function shouldEnforceUniqueShapes(): boolean {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today >= UNIQUE_SHAPE_CONSTRAINT_DATE;
-}
-
 function canPlacePiece(
   grid: number[][],
   cells: { x: number; y: number }[],
@@ -197,8 +197,7 @@ function cloneGrid(grid: number[][]): number[][] {
 }
 
 // Generate a solvable puzzle targeting exactly 10 pieces covering all 36 cells
-export function generatePuzzle(seed: number): PuzzlePiece[] {
-  const enforceUnique = shouldEnforceUniqueShapes();
+export function generatePuzzle(seed: number, enforceUnique = true): PuzzlePiece[] {
   
   // Try multiple attempts with different seed variations
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -225,7 +224,7 @@ function attemptGeneration(seed: number, enforceUnique: boolean): PuzzlePiece[] 
   const initialGrid: number[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(-1));
   
   // Shuffle templates for this attempt
-  const shuffledTemplates = [...pieceTemplates].sort(() => rng() - 0.5);
+  const shuffledTemplates = shuffleWithRng(pieceTemplates, rng);
   
   // Use backtracking to find valid placement
   const result = backtrack(
@@ -319,7 +318,7 @@ function backtrack(
     
     // Try all rotations
     const rotations = getRotations(template);
-    const shuffledRotations = [...rotations].sort(() => rng() - 0.5);
+    const shuffledRotations = shuffleWithRng(rotations, rng);
     
     for (const rotation of shuffledRotations) {
       // Try to place at first empty cell
@@ -466,8 +465,7 @@ function createFallbackPuzzle(seed: number): PuzzlePiece[] {
   const pieces: PuzzlePiece[] = [];
   
   // Shuffle colors based on seed
-  const colors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  colors.sort(() => rng() - 0.5);
+  const colors = shuffleWithRng([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rng);
   
   for (let i = 0; i < 10; i++) {
     const cells = pieceMap.get(i) || [];
@@ -507,7 +505,10 @@ export function generatePuzzleFromSeedString(seedString: string): PuzzlePiece[] 
     hash = ((hash << 5) - hash) + char;
     hash = hash & hash;
   }
-  return generatePuzzle(Math.abs(hash));
+  // Historical shape rules depend on the seed date, never the viewing device's clock.
+  const parts = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(seedString);
+  const enforceUnique = !parts || Date.UTC(+parts[1], +parts[2], +parts[3]) >= Date.UTC(2026, 0, 20);
+  return generatePuzzle(Math.abs(hash), enforceUnique);
 }
 
 export function formatTime(seconds: number): string {
@@ -516,12 +517,16 @@ export function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-export function getTodayDateString(): string {
-  const today = new Date();
+export function getTodayDateString(today = new Date()): string {
   return today.toLocaleDateString('en-US', { 
     weekday: 'long', 
     year: 'numeric', 
     month: 'long', 
-    day: 'numeric' 
+    day: 'numeric',
+    timeZone: 'UTC'
   });
+}
+
+export function getMillisecondsUntilNextPuzzle(now = new Date()): number {
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime();
 }

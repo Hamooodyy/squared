@@ -6,13 +6,13 @@ import {
 import { ShareButton } from './ShareButton';
 import { Confetti } from './Confetti';
 import { getPuzzleStats, submitCompletion, PuzzleStats } from '@/lib/puzzleApi';
-import { getTodaySeedString } from '@/lib/puzzleGenerator';
 
 interface CompletionModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   userTime: number;
   puzzleSeed: number;
+  puzzleSeedString: string;
   piecesCount: number;
   alreadyCompleted: boolean;
 }
@@ -60,12 +60,12 @@ export function CompletionModal({
   onOpenChange,
   userTime,
   puzzleSeed,
+  puzzleSeedString,
   piecesCount,
   alreadyCompleted,
 }: CompletionModalProps) {
   const [stats, setStats] = useState<PuzzleStats | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const puzzleSeedString = getTodaySeedString();
 
   useEffect(() => {
     if (isOpen) {
